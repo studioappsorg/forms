@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.0 (unreleased)
+## 0.11.0 (2026-12-04)
 
 FormStudio is now **Forms**, and joins the other Studio apps' layout. Nothing was ever released
 under the old name, so there's nothing to migrate.

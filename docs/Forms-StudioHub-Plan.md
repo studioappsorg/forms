@@ -1,6 +1,6 @@
 # Forms — repository and StudioHub module plan
 
-Version 0.2 · 4 Dec 2026 (F0–F3 built; F4, the first release, to do)
+Version 0.3 · 4 Dec 2026 (F0–F4 done: 0.11.0 released and in the catalog)
 
 FormStudio 1.0.1 was built on 19 Nov 2026 (FastAPI, SQLite, Preact; 115 tests), before the
 Dec renames, the shared Caddy (studio-edge), the `studioapps.*` namespace package, GHCR under
