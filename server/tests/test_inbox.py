@@ -8,8 +8,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from formstudio.config import Settings
-from formstudio.db import connect, transaction
+from studioapps.forms.config import Settings
+from studioapps.forms.db import connect, transaction
 
 from .conftest import Browser
 from .test_publish_submit import GOOD, QUOTE, published

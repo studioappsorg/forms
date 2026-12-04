@@ -134,7 +134,7 @@ export function FieldInspector({ field, definition, onChange, onRename, onMove, 
           <Select label="This answer is the contact's…" value={field.contact}
                   onValue={(contact) => onChange({ contact: contact as ContactRole })}
                   options={roles.map(([role, label]) => [role, label])}
-                  hint="Used when answers are passed on to MailStudio or LedgerStudio." />
+                  hint="Used when answers are passed on to Campaign or Ledger." />
         )}
         {t !== 'page_break' && t !== 'hidden' && (
           <ConditionEditor field={field} definition={definition} onChange={(show_if) => onChange({ show_if })} />
@@ -248,7 +248,7 @@ export function FormDetails({ name, definition, onName, onChange }: DetailsProps
     <div class="inspector">
       <h2 class="inspector__title">Form details</h2>
       <div class="form">
-        <Field label="Name" value={name} onValue={onName} hint="For you, in FormStudio. Visitors see the title." />
+        <Field label="Name" value={name} onValue={onName} hint="For you, in Forms. Visitors see the title." />
         <Field label="Title" value={definition.title} onValue={(title) => onChange({ title })} />
         <TextArea label="Introduction" value={definition.intro} rows={4} onValue={(intro) => onChange({ intro })}
                   hint="Shown under the title. Markdown: **bold**, *italic*, [link](https://…)." />

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from formstudio.config import Settings
-from formstudio.db import connect
+from studioapps.forms.config import Settings
+from studioapps.forms.db import connect
 
 from .conftest import OWNER, Browser
 
@@ -83,7 +83,7 @@ def test_last_owner_is_kept(owner: Browser) -> None:
 
 
 def test_api_keys(client: TestClient, owner: Browser) -> None:
-    created = owner.post("/keys", json={"name": "LedgerStudio", "scopes": ["read"]})
+    created = owner.post("/keys", json={"name": "Ledger", "scopes": ["read"]})
     assert created.status_code == 201
     token = created.json()["token"]
     assert token.startswith("fs_")
@@ -111,4 +111,4 @@ def test_settings_validation(owner: Browser) -> None:
 def test_web_app_fallback(client: TestClient) -> None:
     page = client.get("/forms/anything")
     assert page.status_code == 200
-    assert "FormStudio" in page.text
+    assert "Forms" in page.text

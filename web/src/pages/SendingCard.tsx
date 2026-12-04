@@ -1,6 +1,6 @@
 /**
  * Settings → Sending email: who emails come from, which service sends them, a connection
- * check and a test email. The same services as MailStudio, so one account can serve both.
+ * check and a test email. The same services as Campaign, so one account can serve both.
  */
 
 import { useEffect, useState } from 'preact/hooks';
@@ -95,7 +95,7 @@ export function SendingCard({ settings, onSaved }: { settings: Settings; onSaved
   return (
     <form class="card form-card" onSubmit={onSubmit}>
       <h2>Sending email</h2>
-      <p class="hint">FormStudio emails you about new answers, and can send people a reply. If you use MailStudio, the same account and details work here.</p>
+      <p class="hint">Forms emails you about new answers, and can send people a reply. If you use Campaign, the same account and details work here.</p>
       {status.state === 'ready' && !status.data.ready && (
         <Notice tone="error">{status.data.problems.join(' ')}</Notice>
       )}

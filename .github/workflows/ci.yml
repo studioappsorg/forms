@@ -18,7 +18,7 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -27,7 +27,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
-      - run: mypy formstudio
+      - run: mypy
       - run: pytest -q
 
   web:
@@ -36,7 +36,7 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -49,11 +49,11 @@ jobs:
   installer:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Lint the installer
-        run: shellcheck install/install.sh scripts/*.sh
+        run: shellcheck install/install.sh
       - name: Dry run, as people run it (piped into bash)
         run: |
           bash install/install.sh --dry-run --dir "$RUNNER_TEMP/fs" --domain forms.example.com < /dev/null
-          shellcheck "$RUNNER_TEMP/fs/formstudio"
+          shellcheck "$RUNNER_TEMP/fs/forms"
           docker compose --project-directory "$RUNNER_TEMP/fs" config --quiet

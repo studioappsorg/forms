@@ -13,10 +13,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from formstudio import spam
-from formstudio.app import create_app
-from formstudio.config import Settings
-from formstudio.db import connect, transaction
+from studioapps.forms import spam
+from studioapps.forms.app import create_app
+from studioapps.forms.config import Settings
+from studioapps.forms.db import connect, transaction
 
 from .conftest import Browser, post_form
 from .test_email import FakeProvider, jobs, worker
@@ -42,7 +42,7 @@ def test_timing_token(
     published(owner)
     client.post("/f/quotes", data=GOOD)  # no token at all: not from our page
     client.post("/f/quotes", data={**GOOD, "fs_t": "123.forged"})
-    monkeypatch.setattr("formstudio.spam.MIN_SECONDS", 3)
+    monkeypatch.setattr("studioapps.forms.spam.MIN_SECONDS", 3)
     post_form(client, "quotes", GOOD)  # instantly
     reasons = [r["spam_reason"] for r in stored(settings)]
     assert reasons[0] == reasons[1] == "forged or missing timing token"
@@ -128,7 +128,7 @@ def test_captcha(
         calls.append((secret, response))
         return "" if response == "good" else "captcha failed"
 
-    monkeypatch.setattr("formstudio.spam.captcha_problem", fake)
+    monkeypatch.setattr("studioapps.forms.spam.captcha_problem", fake)
     assert post_form(client, "quotes", {**GOOD, "cf-turnstile-response": "bad"}).status_code == 422
     assert (
         post_form(

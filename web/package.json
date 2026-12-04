@@ -1,10 +1,10 @@
 {
-  "name": "formstudio-web",
-  "version": "1.0.1",
+  "name": "forms-web",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "FormStudio web app",
+  "description": "Forms web app",
   "scripts": {
     "dev": "node scripts/build.mjs --watch",
     "build": "node scripts/build.mjs",

@@ -1,4 +1,4 @@
-"""0.9: passing answers on to MailStudio, LedgerStudio and webhooks; stats."""
+"""0.9: passing answers on to Campaign, Ledger and webhooks; stats."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from formstudio import esp
-from formstudio.config import Settings
-from formstudio.worker import Worker
+from studioapps.forms import esp
+from studioapps.forms.config import Settings
+from studioapps.forms.worker import Worker
 
 from .conftest import Browser
 from .test_email import Clock, FakeProvider, jobs
@@ -47,8 +47,8 @@ def by_kind(settings: Settings, kind: str) -> Any:
 
 
 def connect_apps(owner: Browser) -> None:
-    owner.patch("/settings/mailstudio", json={"url": "https://mail.example.com/", "api_key": "ms_key"})
-    owner.patch("/settings/ledgerstudio", json={"url": "https://books.example.com", "api_key": "ls_key"})
+    owner.patch("/settings/campaign", json={"url": "https://mail.example.com/", "api_key": "ms_key"})
+    owner.patch("/settings/ledger", json={"url": "https://books.example.com", "api_key": "ls_key"})
 
 
 def send(client: TestClient, **changes: Any) -> str:
@@ -67,17 +67,17 @@ def route(owner: Browser, form: dict[str, Any], **routing: Any) -> None:
 MAIL = {"enabled": True, "list_id": "lst_1", "list_name": "Customers", "consent_field": "news"}
 
 
-def test_mailstudio_new_contact(client: TestClient, owner: Browser, settings: Settings) -> None:
+def test_campaign_new_contact(client: TestClient, owner: Browser, settings: Settings) -> None:
     connect_apps(owner)
     form = published(owner)
-    route(owner, form, mailstudio=MAIL)
-    assert owner.get("/settings").json()["mailstudio"] == {
+    route(owner, form, campaign=MAIL)
+    assert owner.get("/settings").json()["campaign"] == {
         "url": "https://mail.example.com",
         "api_key_set": True,
     }
     send(client)
     send(client, news=False)  # no tick: not added
-    assert [j["kind"] for j in jobs(settings)] == ["mailstudio"]
+    assert [j["kind"] for j in jobs(settings)] == ["campaign"]
     http = FakeHttp(
         {
             ("GET", "https://mail.example.com/api/v1/contacts"): (200, {"data": []}),
@@ -95,17 +95,17 @@ def test_mailstudio_new_contact(client: TestClient, owner: Browser, settings: Se
         "Lee",
         ["lst_1"],
     )
-    assert body["consent"]["source"] == "FormStudio: Quote request, ticked “Send me news”"
+    assert body["consent"]["source"] == "Forms: Quote request, ticked “Send me news”"
     assert create["headers"]["Idempotency-Key"].startswith("job_")
-    assert by_kind(settings, "mailstudio")["status"] == "done"
+    assert by_kind(settings, "campaign")["status"] == "done"
 
 
-def test_mailstudio_existing_contact_and_problems(
+def test_campaign_existing_contact_and_problems(
     client: TestClient, owner: Browser, settings: Settings
 ) -> None:
     connect_apps(owner)
     form = published(owner)
-    route(owner, form, mailstudio=MAIL)
+    route(owner, form, campaign=MAIL)
     send(client)
     http = FakeHttp(
         {
@@ -118,14 +118,14 @@ def test_mailstudio_existing_contact_and_problems(
     )
     run(settings, http)
     assert http.calls[1]["json_body"]["contact_ids"] == ["ctc_9"]
-    job = by_kind(settings, "mailstudio")
+    job = by_kind(settings, "campaign")
     assert job["status"] == "queued" and "didn't accept the API key" in job["last_error"]
 
 
-def test_ledgerstudio_task(client: TestClient, owner: Browser, settings: Settings) -> None:
+def test_ledger_task(client: TestClient, owner: Browser, settings: Settings) -> None:
     connect_apps(owner)
     form = published(owner)
-    route(owner, form, ledgerstudio={"enabled": True, "title": "Quote for {{name}}: {{kind}}"})
+    route(owner, form, ledger={"enabled": True, "title": "Quote for {{name}}: {{kind}}"})
     sid = send(client)
     http = FakeHttp({("POST", "https://books.example.com/api/v1/tasks"): (201, {"id": "tsk_1"})})
     run(settings, http)
@@ -135,17 +135,17 @@ def test_ledgerstudio_task(client: TestClient, owner: Browser, settings: Setting
     assert task["contact"] == {"name": "Ann Lee", "email": "ann@example.com", "phone": "", "company": ""}
     assert "**Guests:** 80" in task["notes"]
     assert task["link"] == f"https://forms.example.com/forms/{form['id']}/submissions?open={sid}"
-    assert task["source"] == {"app": "FormStudio", "form_id": form["id"], "submission_id": sid}
-    assert by_kind(settings, "ledgerstudio")["result"] == "task tsk_1"
+    assert task["source"] == {"app": "Forms", "form_id": form["id"], "submission_id": sid}
+    assert by_kind(settings, "ledger")["result"] == "task tsk_1"
 
 
-def test_ledgerstudio_without_tasks_waits(client: TestClient, owner: Browser, settings: Settings) -> None:
+def test_ledger_without_tasks_waits(client: TestClient, owner: Browser, settings: Settings) -> None:
     connect_apps(owner)
     form = published(owner)
-    route(owner, form, ledgerstudio={"enabled": True})
+    route(owner, form, ledger={"enabled": True})
     send(client)
     run(settings, FakeHttp({}))
-    job = by_kind(settings, "ledgerstudio")
+    job = by_kind(settings, "ledger")
     assert job["status"] == "queued" and "can't take tasks yet" in job["last_error"]
 
 
@@ -169,7 +169,7 @@ def test_webhooks(client: TestClient, owner: Browser, settings: Settings) -> Non
     body = json.loads(raw)
     assert body["event"] == "submission.created" and body["submission"]["id"] == sid
     assert body["submission"]["answers"]["email"] == "ann@example.com"
-    stamp, _, digest = good["headers"]["X-FormStudio-Signature"].partition(",v1=")
+    stamp, _, digest = good["headers"]["X-Forms-Signature"].partition(",v1=")
     expected = hmac.new(secret.encode(), f"{stamp[2:]}.".encode() + raw, hashlib.sha256).hexdigest()
     assert digest == expected
     statuses = {json.loads(j["payload"])["url"]: j["status"] for j in jobs(settings)}
@@ -185,7 +185,7 @@ def test_webhook_test_button(owner: Browser, monkeypatch: pytest.MonkeyPatch) ->
     form = published(owner)
     owner.post(f"/forms/{form['id']}/webhooks", json={"url": "https://hooks.example.com/in"})
     http = FakeHttp({("POST", "https://hooks.example.com/in"): (204, "")})
-    monkeypatch.setattr("formstudio.api.integrations.esp.request", http)
+    monkeypatch.setattr("studioapps.forms.api.integrations.esp.request", http)
     result = owner.post(f"/forms/{form['id']}/webhooks/0/test").json()
     assert result["ok"] is True and json.loads(http.calls[0]["raw_json"])["event"] == "test"
 
@@ -196,25 +196,25 @@ def test_connection_check_and_lists(owner: Browser, monkeypatch: pytest.MonkeyPa
         {
             ("GET", "https://mail.example.com/api/v1/me"): (
                 200,
-                {"name": "FormStudio", "scopes": ["read", "write"]},
+                {"name": "Forms", "scopes": ["read", "write"]},
             ),
             ("GET", "https://mail.example.com/api/v1/lists"): (
                 200,
                 {"data": [{"id": "lst_1", "name": "Customers", "double_opt_in": True}]},
             ),
-            ("GET", "https://books.example.com/api/v1/me"): (200, {"name": "FormStudio", "scopes": ["read"]}),
+            ("GET", "https://books.example.com/api/v1/me"): (200, {"name": "Forms", "scopes": ["read"]}),
         }
     )
-    monkeypatch.setattr("formstudio.api.integrations.esp.request", http)
-    assert owner.post("/integrations/mailstudio/check").json()["ok"] is True
-    ledger = owner.post("/integrations/ledgerstudio/check").json()
+    monkeypatch.setattr("studioapps.forms.api.integrations.esp.request", http)
+    assert owner.post("/integrations/campaign/check").json()["ok"] is True
+    ledger = owner.post("/integrations/ledger/check").json()
     assert ledger["ok"] is False and "can't make changes" in ledger["message"]
-    assert owner.get("/integrations/mailstudio/lists").json()["data"][0]["name"] == "Customers"
-    assert owner.get("/integrations").json()["mailstudio"]["last_check"]["ok"] is True
+    assert owner.get("/integrations/campaign/lists").json()["data"][0]["name"] == "Customers"
+    assert owner.get("/integrations").json()["campaign"]["last_check"]["ok"] is True
 
 
 def test_studio_app_url_rules(owner: Browser) -> None:
-    assert owner.patch("/settings/mailstudio", json={"url": "mail.example.com"}).status_code == 422
+    assert owner.patch("/settings/campaign", json={"url": "mail.example.com"}).status_code == 422
 
 
 def test_stats(client: TestClient, owner: Browser) -> None:

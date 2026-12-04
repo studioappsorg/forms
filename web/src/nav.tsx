@@ -42,7 +42,7 @@ function SetupNudge({ active }: { active: boolean }) {
 export function Brand({ link = false }: { link?: boolean }) {
   const mark = (
     <>
-      ☑ <span class="brand__accent">Form</span>Studio
+      ☑ <span class="brand__accent">Forms</span>
     </>
   );
   return link

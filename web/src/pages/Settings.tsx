@@ -15,7 +15,7 @@ export function SettingsPage() {
   const [settings, reload] = useLoad(() => api<Settings>('/settings'));
   return (
     <>
-      <PageHeader title="Settings" intro="How FormStudio works for your business." />
+      <PageHeader title="Settings" intro="How Forms works for your business." />
       <Loading result={settings}>
         {() => settings.state === 'ready' && (
           <div class="settings">
@@ -114,7 +114,7 @@ function ApiKeysCard() {
       <form class="form" onSubmit={onSubmit}>
         {createError && <Notice tone="error">{createError}</Notice>}
         <div class="form-grid">
-          <Field label="New key's name" value={name} onValue={setName} placeholder="e.g. LedgerStudio" required />
+          <Field label="New key's name" value={name} onValue={setName} placeholder="e.g. Ledger" required />
           <div class="field">
             <span>Access</span>
             <Checkbox label="Can make changes" checked={write} onChecked={setWrite} hint="Off: read only." />

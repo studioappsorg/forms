@@ -1,4 +1,4 @@
-# FormStudio — Iteration Plan (0.1 to 1.0)
+# Forms — Iteration Plan (0.1 to 1.0)
 
 17 November 2026 · Gavin
 
@@ -6,7 +6,7 @@
 
 - **0.2:** fields live in the form's definition (one JSON document, versioned when published) rather than a separate `fields` table. The one-field-at-a-time API endpoints work on it.
 - **0.7:** the script embed puts the form in a frame that sizes itself to fit, rather than into the page's own HTML, so a website's styles and the form's can't clash.
-- **0.9:** each delivery's log is its job (status, attempts, last error) rather than a separate `webhook_deliveries` table. MailStudio is reached through its existing endpoints; LedgerStudio's `POST /api/v1/tasks` still needs building (see `integrations.md`).
+- **0.9:** each delivery's log is its job (status, attempts, last error) rather than a separate `webhook_deliveries` table. Campaign is reached through its existing endpoints; Ledger's `POST /api/v1/tasks` still needs building (see `integrations.md`).
 - **Added:** a getting-started checklist, daily view counts for completion rates, and a load test (about 200 answers a second on one process, with no errors).
 
 Each iteration ends with something that installs, runs and can be tagged. The order follows the path of a submission: build a form → publish it → receive answers → get told → keep spam out → embed it anywhere → richer forms → hand off to the other apps → harden for 1.0.
@@ -21,14 +21,14 @@ Each iteration ends with something that installs, runs and can be tagged. The or
 | 0.6 | Spam and privacy | Safe to put on a public site |
 | 0.7 | Embedding and theming | Drop a form into WordPress, Kirby or any page |
 | 0.8 | Richer forms | Multi-step, conditional logic, file uploads, templates |
-| 0.9 | Integrations | MailStudio lists, LedgerStudio tasks, webhooks, stats |
+| 0.9 | Integrations | Campaign lists, Ledger tasks, webhooks, stats |
 | 1.0 | Release | Tested, documented, upgradeable, on getstudioapps.com |
 
 ---
 
 ## 0.1 — Foundation
 
-**Goal:** the same skeleton as MailStudio and LedgerStudio, so everything after it is features.
+**Goal:** the same skeleton as Campaign and Ledger, so everything after it is features.
 
 - One-line installer, systemd service, reverse-proxy config, HTTPS.
 - SQLite in WAL mode with a migration runner.
@@ -84,7 +84,7 @@ Each iteration ends with something that installs, runs and can be tagged. The or
 **Goal:** nobody has to check the inbox to know something arrived.
 
 - Background job queue (needed from here on).
-- Sending setup shared with MailStudio: SMTP, Postmark, Mailgun, SMTP2GO, AuthSMTP; test-send button.
+- Sending setup shared with Campaign: SMTP, Postmark, Mailgun, SMTP2GO, AuthSMTP; test-send button.
 - Owner notification per form to one or more addresses, reply-to set to the submitter.
 - Auto-reply to the submitter: Markdown template with merge fields such as `{{name}}`.
 - Uses the shared Studio renderer; if it isn't ready, a local markdown-it renderer behind the same interface.
@@ -134,25 +134,25 @@ Each iteration ends with something that installs, runs and can be tagged. The or
 
 **Wrap-up reminder, before starting 0.9:**
 
-- [ ] MailStudio API has an endpoint to add a subscriber to a list, with consent wording and timestamp.
-- [ ] LedgerStudio API has an endpoint to create a task, with contact details, notes and a link back.
+- [ ] Campaign API has an endpoint to add a subscriber to a list, with consent wording and timestamp.
+- [ ] Ledger API has an endpoint to create a task, with contact details, notes and a link back.
 
 ## 0.9 — Integrations
 
 **Goal:** submissions flow into the rest of Studio Apps.
 
 - Tables: `integrations`, `webhook_deliveries`.
-- Settings: API location and key for MailStudio and LedgerStudio, with a connection test.
+- Settings: API location and key for Campaign and Ledger, with a connection test.
 - Contact field mapping (name, email, phone, company, source).
-- MailStudio: ticked consent adds the submitter to a chosen list, with consent proof.
-- LedgerStudio: quote-request forms create a task to write a quote, with details, answers and a link back.
+- Campaign: ticked consent adds the submitter to a chosen list, with consent proof.
+- Ledger: quote-request forms create a task to write a quote, with details, answers and a link back.
 - Webhooks: JSON POST, signed, retried with backoff, delivery log.
 - Per-form routing: choose which actions run.
 - Stats per form: views, submissions, completion rate over 30 days.
 
-**Depends on:** a MailStudio API endpoint to add a subscriber, and a LedgerStudio API endpoint to create a task. Add these to their roadmaps before starting 0.9.
+**Depends on:** a Campaign API endpoint to add a subscriber, and a Ledger API endpoint to create a task. Add these to their roadmaps before starting 0.9.
 
-**Done when:** one submission adds a MailStudio subscriber, creates a LedgerStudio task and fires a webhook, and each step can fail without blocking the others.
+**Done when:** one submission adds a Campaign subscriber, creates a Ledger task and fires a webhook, and each step can fail without blocking the others.
 
 ## 1.0 — Release
 
@@ -164,6 +164,6 @@ Each iteration ends with something that installs, runs and can be tagged. The or
 - Backup and restore command (database plus uploads).
 - Installer polish and a first-run guide that ends with a published form.
 - User docs and API reference.
-- FormStudio page and download on getstudioapps.com.
+- Forms page and download on getstudioapps.com.
 
 **Done when:** a new user installs it, publishes a form and receives a submission email in under 5 minutes, following only the docs.

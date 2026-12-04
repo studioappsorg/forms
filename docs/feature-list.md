@@ -1,4 +1,4 @@
-# FormStudio — Feature List
+# Forms — Feature List
 
 17 November 2026 · Gavin
 
@@ -6,7 +6,7 @@
 
 *Status: everything in v1 below is built (1.0.0). “After 1.0” is still to come.*
 
-FormStudio is a self-hosted form builder for small businesses: contact, enquiry, booking-request and simple survey forms, with submissions that flow straight into MailStudio and LedgerStudio.
+Forms is a self-hosted form builder for small businesses: contact, enquiry, booking-request and simple survey forms, with submissions that flow straight into Campaign and Ledger.
 
 - **Who it's for:** micro businesses, sole traders and organisations who don't want to pay for Typeform, Jotform or Google Forms, or hand their customers' data to them.
 - **Principle:** everything you need and nothing you don't. A form is up and embedded on a site within 5 minutes of install.
@@ -15,7 +15,7 @@ FormStudio is a self-hosted form builder for small businesses: contact, enquiry,
 
 ## Form builder (v1)
 
-One screen: fields on the left, live preview on the right, settings in a side panel. Same top-toolbar layout as MailStudio.
+One screen: fields on the left, live preview on the right, settings in a side panel. Same top-toolbar layout as Campaign.
 
 - Add, reorder (drag) and remove fields; mark fields required.
 - Labels, placeholder and help text per field, written with the shared Studio editor where rich text is needed.
@@ -42,7 +42,7 @@ Twelve field types cover nearly every small-business form; anything else waits f
 | Single choice | Radio buttons or dropdown | Tag (optional) |
 | Multiple choice | Checkboxes | Tags (optional) |
 | Yes / no | Toggle | No |
-| Consent | Required checkbox with linked terms; adds to a MailStudio list when ticked | Mailing consent |
+| Consent | Required checkbox with linked terms; adds to a Campaign list when ticked | Mailing consent |
 | File upload | Size and type limits, stored on disk | No |
 | Hidden | Prefilled from URL, e.g. campaign or source | Source |
 
@@ -58,32 +58,32 @@ Every submission lands in an inbox per form, and someone is told about it straig
 - **Delete** single submissions or bulk-delete older than a set age, for privacy.
 - **Owner notification** email per form, to one or more addresses, with the answers in the body and reply-to set to the submitter.
 - **Auto-reply** to the submitter: a Markdown template with merge fields such as `{{name}}`, rendered by the shared renderer.
-- Emails go out through the same sending setup as MailStudio (SMTP, Postmark, Mailgun, SMTP2GO, AuthSMTP), configured once.
+- Emails go out through the same sending setup as Campaign (SMTP, Postmark, Mailgun, SMTP2GO, AuthSMTP), configured once.
 - **Simple stats** per form: views, submissions and completion rate for the last 30 days.
 
 ## Studio Apps integration
 
-FormStudio works fully on its own; each integration switches on only when the other app's API location and key are entered in Settings.
+Forms works fully on its own; each integration switches on only when the other app's API location and key are entered in Settings.
 
 ```mermaid
 flowchart LR
-    V[Visitor submits form] --> F["FormStudio<br/><small>spam check, store, route</small>"]
+    V[Visitor submits form] --> F["Forms<br/><small>spam check, store, route</small>"]
     F -->|always| E[Email owner and auto-reply]
-    F -->|consent ticked| M[Add to MailStudio list]
-    F -->|quote-request forms| L[Task in LedgerStudio: write quote]
+    F -->|consent ticked| M[Add to Campaign list]
+    F -->|quote-request forms| L[Task in Ledger: write quote]
     F -->|URL set| W[POST to webhook]
 ```
 
-- **Contact fields:** fields mapped as name, email, phone, company or source are passed to MailStudio and LedgerStudio with each action. A shared contacts layer across the apps comes after 1.0.
-- **MailStudio:** a ticked consent field adds the submitter to a chosen list, with the consent wording and timestamp stored as proof.
-- **LedgerStudio:** a quote-request form creates a task to write a quote, with the submitter's details and answers attached and a link back to the submission.
+- **Contact fields:** fields mapped as name, email, phone, company or source are passed to Campaign and Ledger with each action. A shared contacts layer across the apps comes after 1.0.
+- **Campaign:** a ticked consent field adds the submitter to a chosen list, with the consent wording and timestamp stored as proof.
+- **Ledger:** a quote-request form creates a task to write a quote, with the submitter's details and answers attached and a link back to the submission.
 - **Shared editor and renderer:** used for help text, the thank-you message and auto-reply templates.
 - **Webhooks:** POST each submission as JSON to any URL, for everything outside the family.
 - **Per-form routing:** each form chooses which of these actions run, so a feedback survey doesn't create contacts.
 
 ## Embedding and publishing (v1)
 
-Every form can be shared three ways, all served by the FormStudio install itself.
+Every form can be shared three ways, all served by the Forms install itself.
 
 1. **Hosted page:** a clean public URL such as `forms.example.com/f/enquiry`, themed, mobile-first.
 2. **Script embed:** one `<script>` tag that renders the form inline and resizes to fit; works in WordPress, Kirby or plain HTML.
@@ -108,9 +108,9 @@ Spam is stopped without third-party CAPTCHAs, and the data never leaves the user
 
 ## Architecture and API
 
-Same shape as MailStudio and LedgerStudio: the API is the product, the Preact web app is its first client.
+Same shape as Campaign and Ledger: the API is the product, the Preact web app is its first client.
 
-- **Install:** one-line installer on a VPS, same pattern as MailStudio; first form live in under 5 minutes.
+- **Install:** one-line installer on a VPS, same pattern as Campaign; first form live in under 5 minutes.
 - **Storage:** SQLite in WAL mode. Tables: `forms`, `form_versions`, `fields`, `submissions`, `answers`, `files`, `integrations`, `users`, `api_tokens`. Uploads on disk, paths in the database.
 - **Form versions:** each publish snapshots the form, and every submission records the version it was made against, so editing a live form never scrambles old answers.
 - **Public endpoints:** `GET /f/{slug}` (hosted page), `GET /f/{slug}.js` (embed), `POST /f/{slug}` (submit). Rate-limited, no auth.
@@ -122,8 +122,8 @@ Same shape as MailStudio and LedgerStudio: the API is the product, the Preact we
 
 Add these only when users ask for them.
 
-- **Shared contacts:** one contact record across FormStudio, MailStudio, LedgerStudio and BookStudio, so a person isn't held several times.
-- **Payments:** Stripe deposit or fee on submit, recorded in LedgerStudio.
+- **Shared contacts:** one contact record across Forms, Campaign, Ledger and BookStudio, so a person isn't held several times.
+- **Payments:** Stripe deposit or fee on submit, recorded in Ledger.
 - **BookStudio link:** an appointment-picker field once BookStudio exists.
 - **Calculated fields:** totals from number and choice fields, e.g. a simple quote estimate.
 - **Signature field** for consent and simple agreements.
@@ -134,7 +134,7 @@ Add these only when users ask for them.
 
 ## Deliberately left out
 
-These would turn FormStudio into Typeform or a survey platform, which is not the job.
+These would turn Forms into Typeform or a survey platform, which is not the job.
 
 - One-question-at-a-time "conversational" forms.
 - Quiz scoring, survey analytics, charts and cross-tabs.

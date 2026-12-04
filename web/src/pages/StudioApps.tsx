@@ -1,12 +1,12 @@
-/** Settings → Studio Apps: connecting MailStudio and LedgerStudio. */
+/** Settings → Studio Apps: connecting Campaign and Ledger. */
 
 import { useState } from 'preact/hooks';
 import { api, type Check, type Settings } from '../api';
 import { Button, describe, Field, Notice, useSubmit } from '../ui';
 
 const APPS = [
-  ['mailstudio', 'MailStudio', 'Adds people who tick a form’s consent box to one of your lists.'],
-  ['ledgerstudio', 'LedgerStudio', 'Creates a task for each answer, such as writing a quote.'],
+  ['campaign', 'Campaign', 'Adds people who tick a form’s consent box to one of your lists.'],
+  ['ledger', 'Ledger', 'Creates a task for each answer, such as writing a quote.'],
 ] as const;
 
 export function StudioAppsCard({ settings, onSaved }: { settings: Settings; onSaved: () => void }) {
@@ -15,7 +15,7 @@ export function StudioAppsCard({ settings, onSaved }: { settings: Settings; onSa
       <h2>Studio Apps</h2>
       <p class="hint">
         Connect your other Studio apps, then choose in each form's settings what happens with its answers. In the other
-        app, create an API key with write access for FormStudio.
+        app, create an API key with write access for Forms.
       </p>
       {APPS.map(([key, label, note]) => (
         <AppForm key={key} app={key} label={label} note={note} current={settings[key]} onSaved={onSaved} />
@@ -25,7 +25,7 @@ export function StudioAppsCard({ settings, onSaved }: { settings: Settings; onSa
 }
 
 function AppForm({ app, label, note, current, onSaved }: {
-  app: 'mailstudio' | 'ledgerstudio'; label: string; note: string;
+  app: 'campaign' | 'ledger'; label: string; note: string;
   current: { url: string; api_key_set: boolean }; onSaved: () => void;
 }) {
   const [url, setUrl] = useState(current.url);
@@ -53,7 +53,7 @@ function AppForm({ app, label, note, current, onSaved }: {
       <div><strong>{label}</strong> <span class="muted small">{note}</span></div>
       {error && <Notice tone="error">{error}</Notice>}
       <div class="form-grid">
-        <Field label="Address" type="url" value={url} onValue={setUrl} placeholder={`https://${app === 'mailstudio' ? 'mail' : 'books'}.yourbusiness.com`} />
+        <Field label="Address" type="url" value={url} onValue={setUrl} placeholder={`https://${app === 'campaign' ? 'mail' : 'books'}.yourbusiness.com`} />
         <Field label="API key" type="password" value={key} onValue={setKey} autoComplete="off"
                hint={current.api_key_set ? 'Saved. Leave empty to keep it.' : undefined} />
       </div>

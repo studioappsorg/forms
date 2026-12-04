@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.0 (unreleased)
+
+FormStudio is now **Forms**, and joins the other Studio apps' layout. Nothing was ever released
+under the old name, so there's nothing to migrate.
+
+- Repository `studioappsorg/forms`, image `ghcr.io/studioappsorg/forms`, install address
+  `https://getstudioapps.com/forms`, command `forms`.
+- Code in the shared `studioapps` namespace: `studioapps.forms`. Settings are `FORMS_*`; the
+  database is `forms.db`.
+- MailStudio is now Campaign and LedgerStudio is Ledger, in the app and its API.
+- F5 in VS Code works on a Mac as on Windows: it finds Python 3.12+ itself, builds the web app as
+  you save, and opens your default browser (port 8110).
+- Releases can be started from GitHub (Actions → Release → Run workflow).
+- Version numbers restart at 0.11.0, like the other apps before their 1.0.
+
 ## 1.0.1
 
 - Fixed: hosted forms, the Answers export and housekeeping failed on Windows with

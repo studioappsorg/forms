@@ -32,7 +32,7 @@ function SettingsBody({ form }: { form: Form }) {
       <PageHeader title="Settings" intro="Changes here apply to the next answer straight away. There's nothing to publish." />
       {sending.state === 'ready' && !sending.data.ready && (
         <Notice tone="error">
-          FormStudio can't send email yet. {sending.data.problems.join(' ')} <Link href="/settings">Go to Settings</Link>
+          Forms can't send email yet. {sending.data.problems.join(' ')} <Link href="/settings">Go to Settings</Link>
         </Notice>
       )}
       <Loading result={settings}>

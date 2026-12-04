@@ -1,17 +1,17 @@
-# FormStudio on getstudioapps.com
+# Forms on getstudioapps.com
 
-Draft copy for the FormStudio page.
+Draft copy for the Forms page.
 
 ---
 
-## FormStudio
+## Forms
 
 **Forms for your website, kept on your own server.**
 
 Contact forms, enquiries, quote requests, RSVPs and feedback, without paying a forms
 company every month or handing them your customers' details. Free and open source.
 
-[Install FormStudio](#install) · [Read the guide](https://github.com/gmelh/FormStudio/tree/main/docs)
+[Install Forms](#install) · [Read the guide](https://github.com/studioappsorg/forms/tree/main/docs)
 
 ### Everything you need
 
@@ -25,8 +25,8 @@ company every month or handing them your customers' details. Free and open sourc
 - **No spam, no captchas.** Quiet checks catch bots without bothering people.
 - **Private by design.** No cookies or tracking on your forms. Delete answers
   automatically, and answer privacy requests in a click.
-- **Works with your Studio Apps.** Add people to a MailStudio list when they tick the box,
-  or create a LedgerStudio task to write their quote.
+- **Works with your Studio Apps.** Add people to a Campaign list when they tick the box,
+  or create a Ledger task to write their quote.
 
 ### Nothing you don't
 
@@ -38,7 +38,7 @@ forms, done well.
 On a small Ubuntu or Debian server with a domain pointing at it:
 
 ```sh
-curl -fsSL https://getstudioapps.com/install/formstudio | sudo bash
+curl -fsSL https://getstudioapps.com/forms | sudo bash
 ```
 
 Up and running in about five minutes, with HTTPS and daily backups.
@@ -46,5 +46,5 @@ Up and running in about five minutes, with HTTPS and daily backups.
 ---
 
 **Notes for the site:** the installer URL above needs serving from getstudioapps.com
-(the same way MailStudio's is), pointing at the latest `install.sh` from the GitHub
-release. The guide link assumes the repository is published at `github.com/gmelh/FormStudio`.
+(the same way Campaign's is), pointing at the latest `install.sh` from the GitHub
+release. The guide link assumes the repository is published at `github.com/studioappsorg/forms`.

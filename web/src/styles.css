@@ -1,4 +1,4 @@
-/* FormStudio web app. Colours come from --ui-* tokens, switched by [data-theme]. */
+/* Forms web app. Colours come from --ui-* tokens, switched by [data-theme]. */
 
 :root {
   --ui-scrollbar: rgba(15, 23, 42, .2);

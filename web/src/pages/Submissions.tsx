@@ -402,8 +402,8 @@ function Detail({ base, id, onChange, onDeleted }: {
 
 function jobLabel(kind: string, template: string | null): string {
   if (kind === 'email') return template === 'autoreply' ? 'Reply to' : 'Notification to';
-  if (kind === 'mailstudio') return 'MailStudio list:';
-  if (kind === 'ledgerstudio') return 'LedgerStudio task';
+  if (kind === 'campaign') return 'Campaign list:';
+  if (kind === 'ledger') return 'Ledger task';
   if (kind === 'webhook') return 'Webhook';
   return kind;
 }

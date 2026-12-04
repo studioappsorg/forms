@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from formstudio.app import create_app
-from formstudio.auth import create_key
-from formstudio.config import Settings
-from formstudio.db import connect, migrate, transaction
+from studioapps.forms.app import create_app
+from studioapps.forms.auth import create_key
+from studioapps.forms.config import Settings
+from studioapps.forms.db import connect, migrate, transaction
 
 OWNER = {"name": "Olive Owner", "email": "olive@example.com", "password": "correct horse battery"}
 
@@ -21,7 +21,7 @@ OWNER = {"name": "Olive Owner", "email": "olive@example.com", "password": "corre
 @pytest.fixture(autouse=True)
 def instant_forms(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests send forms the moment they load them; people can't."""
-    monkeypatch.setattr("formstudio.spam.MIN_SECONDS", 0)
+    monkeypatch.setattr("studioapps.forms.spam.MIN_SECONDS", 0)
 
 
 def post_form(client: TestClient, slug: str, data: dict[str, Any], **kw: Any) -> Any:

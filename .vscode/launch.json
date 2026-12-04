@@ -1,105 +1,52 @@
 {
-  // Debug FormStudio: press F5 and pick one of these from the Run and Debug panel.
+  // Press F5 ("Forms"). The first time, it makes the Python environment and installs
+  // the web app's packages (a minute or two); after that it starts in seconds. Everything shows
+  // in the Debug Console and the browser opens when the server is ready.
+  // The "Server (Python breakpoints)" configuration stops in Python breakpoints; use it once the
+  // first F5 has made .venv.
+  // Port 8110, so it can run alongside Campaign (8080), Ledger (8090), AstrologyStudio
+  // (8100) and Timekeeper (8120).
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "FormStudio: server + web app in Edge",
-      "type": "debugpy",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      // F5. Works on a fresh copy: sets up what's needed, then runs the server and opens the browser.
+      "name": "Forms",
+      "type": "node",
       "request": "launch",
-      "module": "formstudio.cli",
-      "args": ["serve", "--port", "8080"],
+      "program": "${workspaceFolder}/scripts/dev.mjs",
       "cwd": "${workspaceFolder}",
-      "env": {
-        "FORMSTUDIO_DATA_DIR": "${workspaceFolder}/data",
-        "FORMSTUDIO_BASE_URL": "http://localhost:8080"
-      },
-      "preLaunchTask": "dev: start",
-      // When the server is ready, open the web app in Edge with the debugger attached.
-      // Use "debugWithChrome" instead for Chrome.
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "skipFiles": ["<node_internals>/**"],
       "serverReadyAction": {
-        "pattern": "Application startup complete",
-        "uriFormat": "http://localhost:8080",
-        "action": "debugWithEdge",
-        "webRoot": "${workspaceFolder}/web/dist",
-        "killOnServerStop": true
-      },
-      "justMyCode": true,
-      "console": "integratedTerminal"
+        "pattern": "Uvicorn running on https?://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
     },
     {
-      "name": "FormStudio without worker: server + web app in Edge",
+      "name": "Server (Python breakpoints)",
       "type": "debugpy",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
       "request": "launch",
-      "module": "formstudio.cli",
-      "args": ["serve", "--port", "8080"],
+      "module": "studioapps.forms.cli",
+      "args": ["serve", "--port", "8110"],
+      "preLaunchTask": "setup: if needed",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}\\.venv\\Scripts\\python.exe" },
       "cwd": "${workspaceFolder}",
       "env": {
-        "FORMSTUDIO_DATA_DIR": "${workspaceFolder}/data",
-        "FORMSTUDIO_BASE_URL": "http://localhost:8080",
-        "FORMSTUDIO_WORKER": "0"
+        "FORMS_DATA_DIR": "${workspaceFolder}/data",
+        "FORMS_BASE_URL": "http://localhost:8110",
+        // The server builds the web app and rebuilds it whenever you save.
+        "FORMS_WEB_WATCH": "1"
       },
-      "preLaunchTask": "dev: start",
-      // When the server is ready, open the web app in Edge with the debugger attached.
-      // Use "debugWithChrome" instead for Chrome.
+      "justMyCode": true,
+      "console": "internalConsole",
       "serverReadyAction": {
-        "pattern": "Application startup complete",
-        "uriFormat": "http://localhost:8080",
-        "action": "debugWithEdge",
-        "webRoot": "${workspaceFolder}/web/dist",
-        "killOnServerStop": true
-      },
-      "justMyCode": true,
-      "console": "integratedTerminal"
-    },
-    {
-      "name": "Worker only",
-      "type": "debugpy",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
-      "request": "launch",
-      "module": "formstudio.cli",
-      "args": ["worker"],
-      "cwd": "${workspaceFolder}",
-      "env": {
-        "FORMSTUDIO_DATA_DIR": "${workspaceFolder}/data",
-        "FORMSTUDIO_BASE_URL": "http://localhost:8080"
-      },
-      "justMyCode": true,
-      "console": "integratedTerminal"
-    },
-    {
-      "name": "Tests: this file",
-      "type": "debugpy",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
-      "request": "launch",
-      "module": "pytest",
-      "args": ["-q", "${file}"],
-      "cwd": "${workspaceFolder}/server",
-      "justMyCode": false,
-      "console": "integratedTerminal"
-    },
-    {
-      "name": "Web app only in Edge (server already running)",
-      "type": "msedge",
-      "request": "launch",
-      "url": "http://localhost:8080",
-      "webRoot": "${workspaceFolder}/web/dist",
-      "pathMapping": { "/src/": "${workspaceFolder}/web/src/" },
-      "sourceMaps": true
-    },
-    {
-      "name": "Web app only in Chrome (server already running)",
-      "type": "chrome",
-      "request": "launch",
-      "url": "http://localhost:8080",
-      "webRoot": "${workspaceFolder}/web/dist",
-      "pathMapping": { "/src/": "${workspaceFolder}/web/src/" },
-      "sourceMaps": true
+        "pattern": "Uvicorn running on https?://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
     }
   ]
 }

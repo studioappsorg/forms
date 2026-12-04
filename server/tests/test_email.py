@@ -10,11 +10,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from formstudio import emails
-from formstudio.config import Settings
-from formstudio.db import connect
-from formstudio.providers import Outcome, ProviderUnavailable, Result
-from formstudio.worker import Worker
+from studioapps.forms import emails
+from studioapps.forms.config import Settings
+from studioapps.forms.db import connect
+from studioapps.forms.providers import Outcome, ProviderUnavailable, Result
+from studioapps.forms.worker import Worker
 
 from .conftest import Browser
 from .test_publish_submit import GOOD, published
@@ -217,9 +217,9 @@ def test_sending_status_and_test(owner: Browser, monkeypatch: pytest.MonkeyPatch
     assert owner.get("/settings").json()["postmark"]["server_token_set"] is True
 
     fake = FakeProvider()
-    monkeypatch.setattr("formstudio.api.sending.configured_provider", lambda _conn: fake)
+    monkeypatch.setattr("studioapps.forms.api.sending.configured_provider", lambda _conn: fake)
     assert owner.post("/sending/test", json={"to": "olive@example.com"}).json()["sent"] is True
-    assert fake.sent[0]["Subject"] == "FormStudio test email"
+    assert fake.sent[0]["Subject"] == "Forms test email"
 
 
 def test_merge_fields() -> None:

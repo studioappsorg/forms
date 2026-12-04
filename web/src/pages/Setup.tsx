@@ -17,7 +17,7 @@ export function Setup({ onDone }: { onDone: (session: Session) => void }) {
     <main class="auth">
       <form class="card auth__card" onSubmit={onSubmit}>
         <Brand />
-        <h1>Welcome to FormStudio</h1>
+        <h1>Welcome to Forms</h1>
         <p class="muted">Create your account. You can add other people later.</p>
         {error && <Notice tone="error">{error}</Notice>}
         <Field label="Your name" value={name} onValue={setName} autoComplete="name" required />

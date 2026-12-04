@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# FormStudio installer: https://getstudioapps.com/formstudio
+# Forms installer: https://getstudioapps.com/forms
 #
-#   curl -fsSL https://getstudioapps.com/install/formstudio | sudo bash
+#   curl -fsSL https://getstudioapps.com/forms | sudo bash
 #
 # On a fresh Ubuntu or Debian server, this:
 #   1. installs Docker (if it isn't there),
 #   2. checks your domain points at this server,
-#   3. sets up FormStudio with Caddy, which gets and renews the HTTPS certificate,
-#   4. adds a `formstudio` command for updates, backups and logs, and a daily backup.
+#   3. sets up Forms with Caddy, which gets and renews the HTTPS certificate,
+#   4. adds a `forms` command for updates, backups and logs, and a daily backup.
 #
 # Running it again is safe: it keeps your data and settings and updates the setup.
 #
 # Options (all optional; you're asked for anything missing):
-#   --domain forms.example.com   the address FormStudio will live at
+#   --domain forms.example.com   the address Forms will live at
 #   --email you@example.com     for certificate expiry notices from Let's Encrypt
-#   --dir /opt/formstudio       where it's installed
-#   --image IMAGE               the FormStudio container image to run
+#   --dir /opt/studioapps/forms       where it's installed
+#   --image IMAGE               the Forms container image to run
 #   --yes                       don't ask questions (needs --domain)
 #   --skip-dns-check            don't check the domain points here
 #   --dry-run                   write the files, but don't install or start anything
 
 # Plain `sh` (dash on Ubuntu) can't run this script. Say so before it trips over Bash syntax.
 if [ -z "${BASH_VERSION:-}" ]; then
-  echo "FormStudio's installer needs bash. Run it like this:" >&2
-  echo "  curl -fsSL https://getstudioapps.com/install/formstudio | sudo bash" >&2
+  echo "Forms' installer needs bash. Run it like this:" >&2
+  echo "  curl -fsSL https://getstudioapps.com/forms | sudo bash" >&2
   exit 1
 fi
 
@@ -32,10 +32,10 @@ set -Eeuo pipefail
 trap 'printf "\nError: the installer stopped unexpectedly (line %s). Please report this, with the output above.\n" "$LINENO" >&2' ERR
 
 # The major version (`:1`), so a future 2.0 with breaking changes never arrives through
-# `formstudio update` by surprise. Every 1.x release does.
-DEFAULT_IMAGE="ghcr.io/gmelh/formstudio:1"
-DEFAULT_DIR="/opt/formstudio"
-APP_UID=10001  # the container's formstudio user
+# `forms update` by surprise. Every 1.x release does.
+DEFAULT_IMAGE="ghcr.io/studioappsorg/forms:1"
+DEFAULT_DIR="/opt/studioapps/forms"
+APP_UID=10001  # the container's forms user
 
 # Everything runs from main(), at the very end, so a half-downloaded script does nothing.
 
@@ -92,9 +92,9 @@ load_existing() {
     local key value
     while IFS='=' read -r key value; do
       case $key in
-        FORMSTUDIO_DOMAIN) [ -n "$DOMAIN" ] || DOMAIN=$value ;;
+        FORMS_DOMAIN) [ -n "$DOMAIN" ] || DOMAIN=$value ;;
         ACME_EMAIL) [ -n "$ACME_EMAIL" ] || ACME_EMAIL=$value ;;
-        FORMSTUDIO_IMAGE) [ -n "$IMAGE" ] || IMAGE=$value ;;
+        FORMS_IMAGE) [ -n "$IMAGE" ] || IMAGE=$value ;;
       esac
     done < "$DIR/.env"
     EXISTING=1
@@ -106,9 +106,9 @@ load_existing() {
 
 check_system() {
   step "Checking this server"
-  [ "$(uname -s)" = "Linux" ] || die "FormStudio installs on Linux servers."
+  [ "$(uname -s)" = "Linux" ] || die "Forms installs on Linux servers."
   if [ "$DRY_RUN" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
-    die "Run it as root: curl -fsSL https://getstudioapps.com/install/formstudio | sudo bash"
+    die "Run it as root: curl -fsSL https://getstudioapps.com/forms | sudo bash"
   fi
   case $(uname -m) in
     x86_64|amd64|aarch64|arm64) ;;
@@ -135,8 +135,8 @@ check_internet() {
   local problem=""
   if command -v ip >/dev/null 2>&1 && ! ip -4 route show default 2>/dev/null | grep -q .; then
     problem="This server has no public IPv4 address (it has no IPv4 route to the internet).
-FormStudio needs one: your domain's A record points to it, and it's how the server downloads
-Docker and FormStudio. In your hosting provider's dashboard, make sure the server has a public
+Forms needs one: your domain's A record points to it, and it's how the server downloads
+Docker and Forms. In your hosting provider's dashboard, make sure the server has a public
 IPv4 address (some providers offer IPv6-only or private-network-only servers). Then restart the
 server and run the installer again."
   elif command -v curl >/dev/null 2>&1 && ! curl -4 -fsS --max-time 15 -o /dev/null https://get.docker.com 2>/dev/null; then
@@ -150,10 +150,10 @@ connections must be allowed), then run the installer again."
 }
 
 choose_domain() {
-  step "Your FormStudio address"
+  step "Your Forms address"
   if [ -z "$DOMAIN" ]; then
     if [ "$YES" -eq 1 ] || ! has_tty; then die "Give the address with --domain, e.g. --domain forms.yourbusiness.com"; fi
-    say "FormStudio needs its own address, like ${bold}forms.yourbusiness.com${reset}."
+    say "Forms needs its own address, like ${bold}forms.yourbusiness.com${reset}."
     say "In your domain's DNS settings, add an ${bold}A record${reset} for it pointing to this server's IP address."
     while :; do
       DOMAIN=$(ask "Address" | tr '[:upper:]' '[:lower:]' | sed 's|^https\{0,1\}://||; s|/.*$||')
@@ -184,8 +184,8 @@ install_docker() {
   if [ "$DRY_RUN" -eq 1 ]; then say "${dim}(dry run: would install Docker from get.docker.com)${reset}"; return; fi
   command -v curl >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq curl; }
   say "Installing Docker (a minute or two)..."
-  curl -fsSL https://get.docker.com | sh >/tmp/formstudio-docker-install.log 2>&1 \
-    || die "Installing Docker failed. Details: /tmp/formstudio-docker-install.log"
+  curl -fsSL https://get.docker.com | sh >/tmp/forms-docker-install.log 2>&1 \
+    || die "Installing Docker failed. Details: /tmp/forms-docker-install.log"
   systemctl enable --now docker >/dev/null 2>&1 || true
   docker compose version >/dev/null 2>&1 || die "Docker installed, but 'docker compose' isn't available."
   ok "Docker installed"
@@ -243,28 +243,28 @@ open_firewall() {
 
 write_env() {
   cat > "$DIR/.env" <<EOF
-# FormStudio settings, read by docker compose. Edit, then run: formstudio restart
-FORMSTUDIO_DOMAIN=$DOMAIN
+# Forms settings, read by docker compose. Edit, then run: forms restart
+FORMS_DOMAIN=$DOMAIN
 ACME_EMAIL=$ACME_EMAIL
-FORMSTUDIO_IMAGE=$IMAGE
+FORMS_IMAGE=$IMAGE
 EOF
   chmod 600 "$DIR/.env"
 }
 
 write_compose() {
   cat > "$DIR/compose.yml" <<'EOF'
-# Written by the FormStudio installer; re-running it replaces this file.
+# Written by the Forms installer; re-running it replaces this file.
 # Your settings are in .env; your data is in ./data.
-name: formstudio
+name: forms
 
 services:
   app:
-    image: ${FORMSTUDIO_IMAGE}
+    image: ${FORMS_IMAGE}
     restart: unless-stopped
     environment:
-      FORMSTUDIO_BASE_URL: https://${FORMSTUDIO_DOMAIN}
+      FORMS_BASE_URL: https://${FORMS_DOMAIN}
       # Only Caddy can reach the app, so its forwarded client addresses are trusted.
-      FORMSTUDIO_TRUSTED_PROXIES: "*"
+      FORMS_TRUSTED_PROXIES: "*"
     volumes:
       - ./data:/data
     logging:
@@ -282,7 +282,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      FORMSTUDIO_DOMAIN: ${FORMSTUDIO_DOMAIN}
+      FORMS_DOMAIN: ${FORMS_DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -300,10 +300,10 @@ EOF
 
 write_caddyfile() {
   {
-    printf '# Written by the FormStudio installer. Caddy gets and renews the HTTPS certificate.\n'
+    printf '# Written by the Forms installer. Caddy gets and renews the HTTPS certificate.\n'
     if [ -n "$ACME_EMAIL" ]; then printf '{\n\temail %s\n}\n\n' "$ACME_EMAIL"; fi
     cat <<'EOF'
-{$FORMSTUDIO_DOMAIN} {
+{$FORMS_DOMAIN} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
 	request_body {
@@ -327,33 +327,33 @@ write_files() {
 }
 
 install_command() {
-  local bin=/usr/local/bin/formstudio cron=/etc/cron.daily/formstudio-backup
-  if [ "$DRY_RUN" -eq 1 ]; then bin="$DIR/formstudio"; cron="$DIR/formstudio-backup.cron"; fi
+  local bin=/usr/local/bin/forms cron=/etc/cron.daily/forms-backup
+  if [ "$DRY_RUN" -eq 1 ]; then bin="$DIR/forms"; cron="$DIR/forms-backup.cron"; fi
   write_ctl > "$bin"
   chmod 755 "$bin"
-  printf '#!/bin/sh\n# Daily FormStudio backup, keeping two weeks.\n%s backup --keep 14 --quiet\n' "$bin" > "$cron"
+  printf '#!/bin/sh\n# Daily Forms backup, keeping two weeks.\n%s backup --keep 14 --quiet\n' "$bin" > "$cron"
   chmod 755 "$cron"
-  ok "Added the 'formstudio' command and a daily backup"
+  ok "Added the 'forms' command and a daily backup"
 }
 
-# The `formstudio` command installed on the server.
+# The `forms` command installed on the server.
 write_ctl() {
-  printf '#!/usr/bin/env bash\nFORMSTUDIO_DIR=%q\n' "$DIR"
+  printf '#!/usr/bin/env bash\nFORMS_DIR=%q\n' "$DIR"
   cat <<'EOF'
-# Manage FormStudio. Installed by the FormStudio installer.
+# Manage Forms. Installed by the Forms installer.
 set -euo pipefail
-cd "$FORMSTUDIO_DIR"
-compose() { docker compose --project-directory "$FORMSTUDIO_DIR" "$@"; }
-domain() { sed -n 's/^FORMSTUDIO_DOMAIN=//p' .env; }
+cd "$FORMS_DIR"
+compose() { docker compose --project-directory "$FORMS_DIR" "$@"; }
+domain() { sed -n 's/^FORMS_DOMAIN=//p' .env; }
 
 usage() {
   cat <<USAGE
-Usage: formstudio COMMAND
+Usage: forms COMMAND
 
   status                     Is it running? Shows the address and version.
   logs [app|caddy]           Follow the logs (Ctrl+C to stop).
   update                     Get the latest version and restart. Your data is backed up first.
-  backup [--keep N]          Back up the database and uploaded files to $FORMSTUDIO_DIR/backups.
+  backup [--keep N]          Back up the database and uploaded files to $FORMS_DIR/backups.
   restore FILE               Replace everything with a backup (asks first).
   restart | stop | start
   reset-password EMAIL       Set a new password for someone who's locked out.
@@ -368,31 +368,31 @@ backup() {
     case $1 in --keep) keep=$2; shift 2 ;; --quiet) quiet=1; shift ;; *) shift ;; esac
   done
   stamp=$(date +%Y-%m-%d-%H%M%S)
-  compose exec -T app formstudio backup "/data/backups/snapshot-$stamp.db" >/dev/null
-  file="backups/formstudio-$stamp.tar.gz"
+  compose exec -T app forms backup "/data/backups/snapshot-$stamp.db" >/dev/null
+  file="backups/forms-$stamp.tar.gz"
   local parts=("backups/snapshot-$stamp.db")
   if [ -d data/uploads ]; then parts+=(uploads); fi
   tar -czf "$file" -C data "${parts[@]}"
   rm -f "data/backups/snapshot-$stamp.db"
   chmod 600 "$file"
   if [ "$keep" -gt 0 ]; then
-    find backups -maxdepth 1 -name 'formstudio-*.tar.gz' | sort -r | tail -n +"$((keep + 1))" | xargs -r rm -f
+    find backups -maxdepth 1 -name 'forms-*.tar.gz' | sort -r | tail -n +"$((keep + 1))" | xargs -r rm -f
   fi
-  [ "$quiet" -eq 1 ] || echo "Backed up to $FORMSTUDIO_DIR/$file"
+  [ "$quiet" -eq 1 ] || echo "Backed up to $FORMS_DIR/$file"
 }
 
 restore() {
   local file=${1:-} work answer
-  [ -f "$file" ] || { echo "Usage: formstudio restore backups/formstudio-....tar.gz" >&2; exit 1; }
-  printf 'This replaces ALL current FormStudio data with %s. A backup of the current data is made first.\nType "restore" to continue: ' "$file"
+  [ -f "$file" ] || { echo "Usage: forms restore backups/forms-....tar.gz" >&2; exit 1; }
+  printf 'This replaces ALL current Forms data with %s. A backup of the current data is made first.\nType "restore" to continue: ' "$file"
   read -r answer
   [ "$answer" = "restore" ] || { echo "Cancelled."; exit 1; }
   backup
   work=$(mktemp -d)
   tar -xzf "$file" -C "$work"
   compose stop app
-  rm -f data/formstudio.db data/formstudio.db-wal data/formstudio.db-shm
-  cp "$work"/backups/snapshot-*.db data/formstudio.db
+  rm -f data/studioapps.forms.db data/studioapps.forms.db-wal data/studioapps.forms.db-shm
+  cp "$work"/backups/snapshot-*.db data/studioapps.forms.db
   if [ -d "$work/uploads" ]; then rm -rf data/uploads && cp -r "$work/uploads" data/uploads; fi
   chown -R 10001:10001 data
   rm -rf "$work"
@@ -419,9 +419,9 @@ case ${1:-help} in
   restart) compose restart ;;
   stop) compose stop ;;
   start) compose up -d ;;
-  reset-password) compose exec -T app formstudio reset-password --email "${2:?Usage: formstudio reset-password EMAIL}" ;;
-  create-api-key) compose exec -T app formstudio create-api-key --name "${2:?Usage: formstudio create-api-key NAME}" --scopes "read write" ;;
-  version) compose exec -T app python -c "import formstudio; print(formstudio.__version__)" ;;
+  reset-password) compose exec -T app forms reset-password --email "${2:?Usage: forms reset-password EMAIL}" ;;
+  create-api-key) compose exec -T app forms create-api-key --name "${2:?Usage: forms create-api-key NAME}" --scopes "read write" ;;
+  version) compose exec -T app python -c "import studioapps.forms; print(studioapps.forms.__version__)" ;;
   help|--help|-h) usage ;;
   *) usage; exit 1 ;;
 esac
@@ -431,7 +431,7 @@ EOF
 # ---------------------------------------------------------------------------
 
 start() {
-  step "Starting FormStudio"
+  step "Starting Forms"
   if [ "$DRY_RUN" -eq 1 ]; then say "${dim}(dry run: would run docker compose pull and up)${reset}"; return; fi
   (cd "$DIR" && docker compose pull --quiet --ignore-pull-failures && docker compose up -d --remove-orphans) \
     || die "Starting failed. See: cd $DIR && docker compose logs"
@@ -445,13 +445,13 @@ start() {
     sleep 3
     [ $((i % 10)) -eq 0 ] && say "${dim}still waiting...${reset}"
   done
-  warn "FormStudio started, but https://$DOMAIN isn't answering yet."
+  warn "Forms started, but https://$DOMAIN isn't answering yet."
   say "Check the domain's A record, and that ports 80 and 443 are open in your provider's firewall."
-  say "Then see what Caddy says: formstudio logs caddy"
+  say "Then see what Caddy says: forms logs caddy"
 }
 
 finish() {
-  printf '\n%sFormStudio is installed.%s\n\n' "$bold" "$reset"
+  printf '\n%sForms is installed.%s\n\n' "$bold" "$reset"
   if [ "$EXISTING" -eq 1 ]; then
     say "  Open ${bold}https://$DOMAIN${reset} and log in as usual."
   else
@@ -459,7 +459,7 @@ finish() {
     say "  the first person to open it becomes the owner."
   fi
   say ""
-  say "  Useful commands:  formstudio status | logs | update | backup"
+  say "  Useful commands:  forms status | logs | update | backup"
   say "  Your data:        $DIR/data   (backed up daily to $DIR/backups)"
   say ""
 }
@@ -467,7 +467,7 @@ finish() {
 main() {
   parse_args "$@"
   load_existing
-  printf '%sFormStudio installer%s\n' "$bold" "$reset"
+  printf '%sForms installer%s\n' "$bold" "$reset"
   check_system
   check_internet
   choose_domain

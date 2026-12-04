@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from formstudio import markdown, render
-from formstudio.definition import Definition, starter
+from studioapps.forms import markdown, render
+from studioapps.forms.definition import Definition, starter
 
 from .conftest import Browser
 

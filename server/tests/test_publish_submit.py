@@ -8,10 +8,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from formstudio.config import Settings
-from formstudio.db import connect
-from formstudio.definition import Definition
-from formstudio.validate import check, check_field
+from studioapps.forms.config import Settings
+from studioapps.forms.db import connect
+from studioapps.forms.definition import Definition
+from studioapps.forms.validate import check, check_field
 
 from .conftest import Browser, post_form
 from .test_forms import make

@@ -7,7 +7,7 @@ import { Loading, PageHeader, useLoad } from '../ui';
 const STEPS: Record<string, { title: string; text: string; link: (s: SetupStatus) => [string, string] }> = {
   business: {
     title: 'Name your business',
-    text: 'Shown on your form pages and in the emails FormStudio sends.',
+    text: 'Shown on your form pages and in the emails Forms sends.',
     link: () => ['/settings', 'Go to Settings'],
   },
   sending: {
@@ -71,7 +71,7 @@ export function GettingStarted() {
               <div class="card form-card setup-extra">
                 <h2>When you're ready</h2>
                 <p class="muted">
-                  Connect MailStudio and LedgerStudio in <Link href="/settings">Settings → Studio Apps</Link>
+                  Connect Campaign and Ledger in <Link href="/settings">Settings → Studio Apps</Link>
                   {s.studio_apps ? ' (done)' : ''}, invite your team in <Link href="/users">Users</Link>, and choose
                   how long to keep answers in each form's settings.
                 </p>

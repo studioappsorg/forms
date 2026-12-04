@@ -10,9 +10,9 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from formstudio.config import Settings
-from formstudio.definition import Definition
-from formstudio.validate import check
+from studioapps.forms.config import Settings
+from studioapps.forms.definition import Definition
+from studioapps.forms.validate import check
 
 from .conftest import Browser
 from .test_publish_submit import stored

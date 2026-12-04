@@ -13,22 +13,22 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    FORMSTUDIO_DATA_DIR=/data \
-    FORMSTUDIO_WEB_DIR=/app/web
+    FORMS_DATA_DIR=/data \
+    FORMS_WEB_DIR=/app/web
 
-RUN useradd --system --uid 10001 --home-dir /app formstudio
+RUN useradd --system --uid 10001 --home-dir /app forms
 WORKDIR /app
 
 COPY server/pyproject.toml server/README.md ./server/
-COPY server/formstudio ./server/formstudio
-RUN pip install --no-cache-dir ./server && mkdir -p /data && chown formstudio /data
+COPY server/studioapps/forms ./server/studioapps/forms
+RUN pip install --no-cache-dir ./server && mkdir -p /data && chown forms /data
 COPY --from=web /web/dist ./web
 
-USER formstudio
+USER forms
 VOLUME ["/data"]
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health')"
 
-CMD ["formstudio", "serve", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["forms", "serve", "--host", "0.0.0.0", "--port", "8080"]

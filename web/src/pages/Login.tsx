@@ -29,7 +29,7 @@ export function Login({ onDone }: { onDone: (session: Session) => void }) {
           Log in
         </Button>
         <p class="muted small">
-          Locked out? Someone with access to the server can run <code>formstudio reset-password you@…</code>
+          Locked out? Someone with access to the server can run <code>forms reset-password you@…</code>
         </p>
       </form>
     </main>

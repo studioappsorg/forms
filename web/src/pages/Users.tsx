@@ -32,7 +32,7 @@ export function Users() {
     <>
       <PageHeader
         title="Users"
-        intro="People who can log in to FormStudio. Owners also manage logins and API keys."
+        intro="People who can log in to Forms. Owners also manage logins and API keys."
         actions={isOwner && !adding && <Button variant="primary" onClick={() => setAdding(true)}>Add a person</Button>}
       />
       {adding && <AddUser onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />}

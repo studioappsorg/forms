@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from formstudio import render
-from formstudio.config import Settings
-from formstudio.definition import Definition
+from studioapps.forms import render
+from studioapps.forms.config import Settings
+from studioapps.forms.definition import Definition
 
 from .conftest import Browser
 from .test_publish_submit import GOOD, QUOTE, published, stored
@@ -68,7 +68,7 @@ def test_embed_page(client: TestClient, owner: Browser) -> None:
     assert 'action="/f/quotes?embed=1"' in page.text
     nonce = re.search(r"script-src 'nonce-([^']+)'", page.headers["content-security-policy"])
     assert nonce and f'<script nonce="{nonce.group(1)}">' in page.text
-    assert "formstudio: 'height'" in page.text
+    assert "forms: 'height'" in page.text
     assert 'name="robots" content="noindex"' in page.text
 
 

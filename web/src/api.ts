@@ -1,5 +1,5 @@
 /**
- * Talking to the FormStudio API from the browser.
+ * Talking to the Forms API from the browser.
  *
  * The session cookie travels automatically. Every change also carries the
  * session's CSRF token, which the server checks so other websites can't act
@@ -293,8 +293,8 @@ export interface SendingSettings {
   relay: { host: string; port: number; username: string; security: 'starttls' | 'tls' | 'none'; password_set: boolean };
   captcha: { provider: '' | 'turnstile' | 'hcaptcha'; site_key: string; secret_set: boolean };
   storage: { uploads_limit_mb: number };
-  mailstudio: { url: string; api_key_set: boolean };
-  ledgerstudio: { url: string; api_key_set: boolean };
+  campaign: { url: string; api_key_set: boolean };
+  ledger: { url: string; api_key_set: boolean };
 }
 
 export interface SendingStatus {
@@ -314,8 +314,8 @@ export interface FormSettings {
   privacy: { retention_days: number | null };
   limits: { close_at: string | null; max_submissions: number | null; closed_message: string };
   routing: {
-    mailstudio: { enabled: boolean; list_id: string; list_name: string; consent_field: string };
-    ledgerstudio: { enabled: boolean; title: string };
+    campaign: { enabled: boolean; list_id: string; list_name: string; consent_field: string };
+    ledger: { enabled: boolean; title: string };
     webhooks: Array<{ url: string; secret: string; enabled: boolean }>;
   };
 }

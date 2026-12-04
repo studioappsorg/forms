@@ -1,4 +1,4 @@
-# FormStudio
+# Forms
 
 Self-hosted forms for small businesses: contact, enquiry, quote-request and simple
 survey forms, with every answer kept on your own server.
@@ -15,7 +15,7 @@ need and nothing you don't. MIT licensed.
 - **Spam** caught quietly (honeypot, timing, rate limits), with an optional puzzle or captcha.
 - **Privacy**: no cookies or tracking on forms, consent records, automatic deletion,
   and privacy requests (find, export, erase).
-- **Studio Apps**: add people to MailStudio lists, create LedgerStudio tasks, or send
+- **Studio Apps**: add people to Campaign lists, create Ledger tasks, or send
   signed webhooks.
 
 The [guide](docs/README.md) covers using and running it; [integrations](docs/integrations.md)
@@ -26,11 +26,11 @@ covers what it sends to other apps.
 On a fresh Ubuntu or Debian server with a domain pointing at it:
 
 ```sh
-curl -fsSL https://getstudioapps.com/install/formstudio | sudo bash
+curl -fsSL https://getstudioapps.com/forms | sudo bash
 ```
 
-The installer sets up Docker, FormStudio and Caddy (which gets the HTTPS certificate),
-adds a `formstudio` command for updates, backups and logs, and backs up daily. Open the
+The installer sets up Docker, Forms and Caddy (which gets the HTTPS certificate),
+adds a `forms` command for updates, backups and logs, and backs up daily. Open the
 address it prints and create your account: the first person becomes the owner.
 
 ## Develop
@@ -38,20 +38,21 @@ address it prints and create your account: the first person becomes the owner.
 ```sh
 # Server (Python 3.12+)
 python3 -m venv .venv && .venv/bin/pip install -e 'server[dev]'
-FORMSTUDIO_DATA_DIR=./data .venv/bin/formstudio serve        # http://localhost:8080
+FORMS_DATA_DIR=./data .venv/bin/forms serve        # http://localhost:8080
 
 # Web app (Node 22)
 cd web && npm ci && npm run dev                             # rebuilds web/dist on change
 
 # Checks, as CI runs them
-cd server && ruff check . && ruff format --check . && mypy formstudio && pytest -q
+cd server && ruff check . && ruff format --check . && mypy && pytest -q
 cd web && npm run typecheck && npm run build
 ```
 
-In VS Code, open the folder and press F5. The first time, it creates `.venv` (Python 3.12 or
-newer) and installs the server and the web app's packages (`scripts/dev-setup.mjs`); after that
-it skips straight through. It then builds the web app, starts the server and opens FormStudio in
-Edge once the server is ready, with breakpoints working in both the Python and the TypeScript.
+In VS Code, open the folder and press **F5** (Run and Debug → Forms). The first time, it finds
+Python 3.12 or newer, makes `.venv` and installs the server and the web app's packages
+(`scripts/dev_setup.py`); after that it starts in seconds. The server runs on port 8110, rebuilds
+the web app as you save, and your browser opens when it's ready. Use the "Server (Python
+breakpoints)" configuration to stop in Python breakpoints.
 
 ## Layout
 

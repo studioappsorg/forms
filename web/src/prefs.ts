@@ -10,10 +10,10 @@ import { useEffect, useState } from 'preact/hooks';
 
 const COOKIE_PREFIX = 'fs_pref_';
 const MAX_AGE = 60 * 60 * 24 * 365;
-const CHANGED = 'formstudio:pref-changed';
+const CHANGED = 'forms:pref-changed';
 
 /** Other tabs hear about changes here (cookies have no change event of their own). */
-const channel: BroadcastChannel | null = typeof BroadcastChannel === 'function' ? new BroadcastChannel('formstudio-prefs') : null;
+const channel: BroadcastChannel | null = typeof BroadcastChannel === 'function' ? new BroadcastChannel('forms-prefs') : null;
 
 /** Choices made while cookies are blocked, so they still last for the visit. */
 const memory = new Map<string, string>();

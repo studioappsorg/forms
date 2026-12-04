@@ -1,4 +1,4 @@
-/** A form's settings → Pass answers on: to MailStudio, LedgerStudio and webhooks. */
+/** A form's settings → Pass answers on: to Campaign, Ledger and webhooks. */
 
 import { useEffect, useState } from 'preact/hooks';
 import { api, type Form, type FormSettings, type Settings } from '../api';
@@ -10,25 +10,25 @@ interface MailList { id: string; name: string; double_opt_in: boolean }
 export function RoutingCard({ form, settings, onSaved }: { form: Form; settings: FormSettings; onSaved: () => void }) {
   const r = settings.routing;
   const [install] = useLoad(() => api<Settings>('/settings'));
-  const [mail, setMail] = useState(r.mailstudio);
-  const [ledger, setLedger] = useState(r.ledgerstudio);
+  const [mail, setMail] = useState(r.campaign);
+  const [ledger, setLedger] = useState(r.ledger);
   const [lists, setLists] = useState<MailList[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const consentFields = form.definition.fields.filter((f) => f.type === 'consent');
   const hasEmail = form.definition.fields.some((f) => f.contact === 'email');
-  const mailConnected = install.state === 'ready' && install.data.mailstudio.api_key_set && Boolean(install.data.mailstudio.url);
-  const ledgerConnected = install.state === 'ready' && install.data.ledgerstudio.api_key_set && Boolean(install.data.ledgerstudio.url);
+  const mailConnected = install.state === 'ready' && install.data.campaign.api_key_set && Boolean(install.data.campaign.url);
+  const ledgerConnected = install.state === 'ready' && install.data.ledger.api_key_set && Boolean(install.data.ledger.url);
 
   useEffect(() => {
     if (!mail.enabled || !mailConnected || lists) return;
-    api<{ data: MailList[] }>('/integrations/mailstudio/lists')
+    api<{ data: MailList[] }>('/integrations/campaign/lists')
       .then((l) => setLists(l.data))
       .catch((e: unknown) => setListError(describe(e)));
   }, [mail.enabled, mailConnected]);
 
   const { busy, error, onSubmit } = useSubmit(async () => {
-    await api(`/forms/${form.id}/settings`, 'PATCH', { routing: { mailstudio: mail, ledgerstudio: ledger } });
+    await api(`/forms/${form.id}/settings`, 'PATCH', { routing: { campaign: mail, ledger: ledger } });
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
     onSaved();
@@ -40,11 +40,11 @@ export function RoutingCard({ form, settings, onSaved }: { form: Form; settings:
       {error && <Notice tone="error">{error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
       {install.state === 'ready' && !mailConnected && !ledgerConnected && (
-        <p class="hint">Connect MailStudio or LedgerStudio in <Link href="/settings">Settings → Studio Apps</Link> to use them here.</p>
+        <p class="hint">Connect Campaign or Ledger in <Link href="/settings">Settings → Studio Apps</Link> to use them here.</p>
       )}
 
       <div class="inset">
-        <Checkbox label="Add people to a MailStudio list" checked={mail.enabled} disabled={!mailConnected}
+        <Checkbox label="Add people to a Campaign list" checked={mail.enabled} disabled={!mailConnected}
                   onChecked={(enabled) => setMail({ ...mail, enabled })}
                   hint="Only when they tick the consent box below, and only with an email address." />
         {mail.enabled && (
@@ -62,14 +62,14 @@ export function RoutingCard({ form, settings, onSaved }: { form: Form; settings:
             )}
             {!hasEmail && <Notice tone="error">Mark an Email field as the contact's email address in the builder.</Notice>}
             {lists?.find((l) => l.id === mail.list_id)?.double_opt_in && (
-              <p class="hint">This list uses double opt-in in MailStudio. People added from FormStudio are subscribed straight away, with the tick recorded as their consent.</p>
+              <p class="hint">This list uses double opt-in in Campaign. People added from Forms are subscribed straight away, with the tick recorded as their consent.</p>
             )}
           </>
         )}
       </div>
 
       <div class="inset">
-        <Checkbox label="Create a task in LedgerStudio" checked={ledger.enabled} disabled={!ledgerConnected}
+        <Checkbox label="Create a task in Ledger" checked={ledger.enabled} disabled={!ledgerConnected}
                   onChecked={(enabled) => setLedger({ ...ledger, enabled })}
                   hint="With their details and answers, and a link back to the answer." />
         {ledger.enabled && (
@@ -115,7 +115,7 @@ function Webhooks({ formId, hooks, onChanged }: { formId: string; hooks: FormSet
       ))}
       {hooks.length < 5 && (
         <div class="toolbar">
-          <Field label="Add an address" type="url" value={url} onValue={setUrl} placeholder="https://example.com/formstudio" />
+          <Field label="Add an address" type="url" value={url} onValue={setUrl} placeholder="https://example.com/forms" />
           <Button disabled={!url} onClick={() => void call(async () => { await api(`/forms/${formId}/webhooks`, 'POST', { url }); setUrl(''); })}>Add</Button>
         </div>
       )}

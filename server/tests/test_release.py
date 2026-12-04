@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from formstudio import db
-from formstudio.config import Settings
-from formstudio.db import connect, migrate
+from studioapps.forms import db
+from studioapps.forms.config import Settings
+from studioapps.forms.db import connect, migrate
 
 from .conftest import Browser
 from .test_publish_submit import published

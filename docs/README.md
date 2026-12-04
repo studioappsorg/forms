@@ -1,9 +1,9 @@
-# FormStudio guide
+# Forms guide
 
-FormStudio is a self-hosted form builder: contact, enquiry, quote-request, RSVP and
+Forms is a self-hosted form builder: contact, enquiry, quote-request, RSVP and
 feedback forms, with every answer kept on your own server. This guide covers using it
 day to day and running it. For developers, the API is described live at `/api/docs` on
-your install, and [integrations.md](integrations.md) covers MailStudio, LedgerStudio and
+your install, and [integrations.md](integrations.md) covers Campaign, Ledger and
 webhooks.
 
 ## Install
@@ -12,11 +12,11 @@ On a fresh Ubuntu or Debian server (1 GB of memory is plenty), with a domain suc
 `forms.yourbusiness.com` pointing at it:
 
 ```sh
-curl -fsSL https://getstudioapps.com/install/formstudio | sudo bash
+curl -fsSL https://getstudioapps.com/forms | sudo bash
 ```
 
-The installer sets up Docker, FormStudio and Caddy (which gets and renews the HTTPS
-certificate), adds a `formstudio` command and a daily backup. Open the address it prints
+The installer sets up Docker, Forms and Caddy (which gets and renews the HTTPS
+certificate), adds a `forms` command and a daily backup. Open the address it prints
 and create your account straight away: the first person to open it becomes the owner.
 
 ## Getting started
@@ -67,7 +67,7 @@ you **Publish**.
 heading in exports). Change it before the form is in use, if at all.
 
 **This answer is the contact's…** marks a field as the person's name, email, phone,
-business name or source. FormStudio uses these for the inbox, replies and passing
+business name or source. Forms uses these for the inbox, replies and passing
 details on to other apps.
 
 ### Showing a question only after a particular answer
@@ -112,12 +112,12 @@ read.
   several to change or delete them together. **Delete old…** deletes everything older
   than a number of days.
 - Attached files download from the answer. They're never public.
-- **Emails and passing on** shows each email, MailStudio, LedgerStudio and webhook job,
+- **Emails and passing on** shows each email, Campaign, Ledger and webhook job,
   with **Try again** for any that failed.
 
 ## Email
 
-FormStudio sends two kinds of email, set in each form's **Settings**:
+Forms sends two kinds of email, set in each form's **Settings**:
 
 - **Tell me about new answers:** to up to 10 addresses (to start with, whoever made the
   form). Replying replies to the person who sent the form.
@@ -127,7 +127,7 @@ FormStudio sends two kinds of email, set in each form's **Settings**:
 
 Both go through the service chosen in **Settings → Sending email**: Postmark (use a
 Transactional stream, usually “outbound”), Mailgun, SMTP2GO, AuthSMTP, or any SMTP
-server. If you use MailStudio, the same account and details work.
+server. If you use Campaign, the same account and details work.
 
 ## Spam
 
@@ -151,11 +151,11 @@ Cloudflare Turnstile or hCaptcha, set up first in **Settings → Captcha**.
 
 ## Other Studio apps and webhooks
 
-Connect MailStudio and LedgerStudio in **Settings → Studio Apps** with their address and an
+Connect Campaign and Ledger in **Settings → Studio Apps** with their address and an
 API key that has write access. Then, in a form's **Settings → Pass answers on**:
 
-- **MailStudio:** add people who tick a chosen consent box to a list.
-- **LedgerStudio:** create a task (e.g. “Write a quote for {{name}}”) with their details,
+- **Campaign:** add people who tick a chosen consent box to a list.
+- **Ledger:** create a task (e.g. “Write a quote for {{name}}”) with their details,
   answers and a link back.
 - **Webhooks:** send each answer as signed JSON to up to five addresses.
 
@@ -170,26 +170,26 @@ always at least one owner.
 API keys are for scripts and other apps: send `Authorization: Bearer <key>`. A key is
 shown once, when it's created. Read-only keys can't change anything.
 
-## Running FormStudio
+## Running Forms
 
-The installer adds a `formstudio` command on the server:
+The installer adds a `forms` command on the server:
 
 | Command | What it does |
 | --- | --- |
-| `formstudio status` | Is it running, and answering at its address? |
-| `formstudio logs` | Follow the logs (`formstudio logs caddy` for the web server) |
-| `formstudio update` | Back up, then update to the newest 1.x release. The database updates itself on start, after its own backup. |
-| `formstudio backup` | Back up the database and attached files to `/opt/formstudio/backups` (also runs daily) |
-| `formstudio restore backups/formstudio-….tar.gz` | Replace everything with a backup (backs up the current data first) |
-| `formstudio reset-password you@example.com` | A new password for someone locked out |
-| `formstudio create-api-key NAME` | An API key, from the server |
+| `forms status` | Is it running, and answering at its address? |
+| `forms logs` | Follow the logs (`forms logs caddy` for the web server) |
+| `forms update` | Back up, then update to the newest 1.x release. The database updates itself on start, after its own backup. |
+| `forms backup` | Back up the database and attached files to `/opt/studioapps/forms/backups` (also runs daily) |
+| `forms restore backups/forms-….tar.gz` | Replace everything with a backup (backs up the current data first) |
+| `forms reset-password you@example.com` | A new password for someone locked out |
+| `forms create-api-key NAME` | An API key, from the server |
 
-Your data is in `/opt/formstudio/data`: the database (`formstudio.db`) and attached files
-(`uploads/`). Copy `/opt/formstudio/backups` somewhere else from time to time.
+Your data is in `/opt/studioapps/forms/data`: the database (`studioapps.forms.db`) and attached files
+(`uploads/`). Copy `/opt/studioapps/forms/backups` somewhere else from time to time.
 
 ### Limits worth knowing
 
 - Attached files stop being accepted past 2 GB in total; change this in the API's
   `storage` settings (`PATCH /api/v1/settings/storage`).
 - Requests (including files) are limited to 25 MB by Caddy.
-- One FormStudio per server, as the installer uses ports 80 and 443.
+- One Forms per server, as the installer uses ports 80 and 443.
