@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { api, type SetupStatus } from './api';
-import { Link, usePath } from './router';
+import { HUB, Link, usePath } from './router';
 import { useSession } from './session';
 import { useTheme } from './theme';
 
@@ -79,9 +79,11 @@ export function AppBar() {
                 title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
           {theme === 'dark' ? '☀' : '☾'}
         </button>
-        <button type="button" class="app-bar__link app-bar__button" onClick={() => void signOut()}>
-          Log out
-        </button>
+        {!HUB && (
+          <button type="button" class="app-bar__link app-bar__button" onClick={() => void signOut()}>
+            Log out
+          </button>
+        )}
       </div>
     </header>
   );

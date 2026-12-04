@@ -90,6 +90,11 @@ def request(
     if basic_auth:
         token = base64.b64encode(f"{basic_auth[0]}:{basic_auth[1]}".encode()).decode()
         sent_headers["Authorization"] = f"Basic {token}"
+    if DESTINATION_CHECK is not None:
+        try:
+            DESTINATION_CHECK(url)
+        except ValueError as exc:
+            raise Unreachable(str(exc)) from exc
     req = urllib.request.Request(url, data=data, headers=sent_headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as reply:
@@ -108,6 +113,10 @@ def request(
 
 
 Requester = Callable[..., Response]
+
+DESTINATION_CHECK: Callable[[str], None] | None = None
+"""Set behind StudioHub (app.py): refuses the Studio apps' own network, and on a hosted hub any
+private address, by raising ValueError. Checked before every request."""
 
 
 def _detail(body: Any, *keys: str) -> str:

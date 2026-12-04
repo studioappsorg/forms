@@ -1,7 +1,7 @@
 /** Getting started: the few things to do before a form is taking answers. */
 
 import { api, type SetupStatus } from '../api';
-import { Link } from '../router';
+import { BASE, Link } from '../router';
 import { Loading, PageHeader, useLoad } from '../ui';
 
 const STEPS: Record<string, { title: string; text: string; link: (s: SetupStatus) => [string, string] }> = {
@@ -60,7 +60,7 @@ export function GettingStarted() {
                         </span>
                         <span class="step__action">
                           {external
-                            ? <a class="btn btn--plain" href={href} target="_blank" rel="noopener">{label} ↗</a>
+                            ? <a class="btn btn--plain" href={BASE + href} target="_blank" rel="noopener">{label} ↗</a>
                             : <Link class="btn btn--plain" href={href}>{label}</Link>}
                         </span>
                       </div>

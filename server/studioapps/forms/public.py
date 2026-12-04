@@ -247,7 +247,7 @@ async def embed_script(slug: str, request: Request) -> Response:
         finally:
             conn.close()
         code = (
-            EMBED_SCRIPT.replace("'__BASE__'", json.dumps(settings.base_url))
+            EMBED_SCRIPT.replace("'__BASE__'", json.dumps(settings.public_url))
             .replace("'__SLUG__'", json.dumps(row["slug"]))
             .replace("'__TITLE__'", json.dumps(title))
         )

@@ -13,6 +13,14 @@ under the old name, so there's nothing to migrate.
 - F5 in VS Code works on a Mac as on Windows: it finds Python 3.12+ itself, builds the web app as
   you save, and opens your default browser (port 8110).
 - Releases can be started from GitHub (Actions → Release → Run workflow).
+- **Behind StudioHub** (`STUDIO_HUB=on`): sign-in, the account and roles come from the hub's
+  gateway; each account has its own folder (database, files, backups) and one install serves them
+  all; the hub's `/_studio/` calls (manifest, provisioning, people, sync, stats, moving logins
+  over); hosted forms and embed scripts as public paths; the worker runs for every account;
+  StudioHub's bar on the team's pages, which only the hub may frame.
+- Behind StudioHub, outgoing calls can't reach the Studio apps' own network; on a hosted hub, no
+  private address.
+- Tested behind a real StudioHub and Caddy (`tests/live`, also in CI).
 - Version numbers restart at 0.11.0, like the other apps before their 1.0.
 
 ## 1.0.1

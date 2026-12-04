@@ -57,8 +57,10 @@ def _me(conn: Db, user_id: str, csrf_token: str) -> dict[str, Any]:
 def status(conn: Db, request: Request, fs_session: SessionCookie = None) -> dict[str, Any]:
     """Public. The web app calls this first to choose between the setup, login and main screens."""
     session = accounts.load_session(conn, fs_session) if fs_session else None
+    app: Settings = request.app.state.settings
     return {
-        "setup_required": accounts.user_count(conn) == 0,
+        "setup_required": accounts.user_count(conn) == 0 and not app.hub,
+        "hub": app.hub,
         "user": _me(conn, session.user_id, session.csrf_token) if session else None,
     }
 

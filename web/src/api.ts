@@ -7,6 +7,13 @@
  * thrown as ApiError.
  */
 
+import { BASE, HUB } from './router';
+
+/** An API address, wherever the app lives: `/api/v1/…`, or `/forms/api/v1/…` behind StudioHub. */
+export function apiUrl(path: string): string {
+  return `${BASE}/api/v1${path}`;
+}
+
 export interface FieldError {
   location: string;
   message: string;
@@ -52,7 +59,7 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken;
 
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await fetch(apiUrl(path), {
     method,
     headers,
     credentials: 'same-origin',
@@ -63,7 +70,9 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const problem = (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null;
-    if (response.status === 401 && !path.startsWith('/auth/')) onSignedOut?.();
+    // Behind StudioHub, reloading takes the browser through the hub's sign-in.
+    if (response.status === 401 && HUB) location.reload();
+    else if (response.status === 401 && !path.startsWith('/auth/')) onSignedOut?.();
     throw new ApiError(response.status, problem);
   }
   return data as T;
@@ -79,6 +88,8 @@ export interface User {
   email: string;
   name: string;
   role: Role;
+  active?: boolean;
+  signs_in_with?: 'password' | 'studiohub';
   created_at: string;
   last_login_at: string | null;
 }
@@ -90,6 +101,8 @@ export interface Session {
 
 export interface AuthStatus {
   setup_required: boolean;
+  /** Behind StudioHub: it signs people in, and manages who can use Forms. */
+  hub?: boolean;
   user: Session | null;
 }
 

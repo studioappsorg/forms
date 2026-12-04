@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sqlite3
 import sys
 
 from .auth import SCOPES, create_key, parse_scopes
-from .config import Settings
+from .config import Settings, account
 from .db import connect, migrate, now, transaction
 
 
@@ -84,16 +85,28 @@ def _worker(_: argparse.Namespace) -> int:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     settings = Settings.from_env()
-    migrate(settings)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
+    if settings.hub:
+        from .hub import Workers
+
+        Workers(settings, lambda s: Worker(s, configured_provider)).run(stop)
+        return 0
+    migrate(settings)
     Worker(settings, configured_provider).run(stop)
     return 0
 
 
 def _migrate(_: argparse.Namespace) -> int:
-    applied = migrate(Settings.from_env())
+    settings = Settings.from_env()
+    if settings.hub:
+        for name in settings.hub_accounts():
+            with account(name):
+                applied = migrate(settings)
+            print(f"{name}: " + ("applied " + ", ".join(applied) if applied else "up to date"))
+        return 0
+    applied = migrate(settings)
     print("Applied: " + ", ".join(applied) if applied else "Database is up to date.")
     return 0
 
@@ -210,8 +223,22 @@ def main(argv: list[str] | None = None) -> int:
     reset.add_argument("--email", required=True)
     reset.set_defaults(run=_reset_password)
 
+    for command in (backup, create, commands.choices["list-api-keys"], revoke, reset):
+        command.add_argument(
+            "--account", default=os.environ.get("FORMS_ACCOUNT", ""),
+            help="Behind StudioHub: the account (its username) to work on",
+        )  # fmt: skip
+
     args = parser.parse_args(argv)
-    result: int = args.run(args)
+    name = getattr(args, "account", "")
+    if Settings.from_env().hub and args.command not in ("serve", "worker", "migrate"):
+        if not name:
+            print("Behind StudioHub, say which account with --account NAME.", file=sys.stderr)
+            return 2
+        with account(name):
+            result: int = args.run(args)
+        return result
+    result = args.run(args)
     return result
 
 

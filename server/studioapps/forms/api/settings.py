@@ -31,7 +31,7 @@ def all_settings(conn: Any, app: AppSettings) -> dict[str, Any]:
         group: _public(group, settings.get_group(conn, group, model))
         for group, model in settings.GROUPS.items()
     }
-    out["base_url"] = app.base_url
+    out["base_url"] = app.public_url
     return out
 
 

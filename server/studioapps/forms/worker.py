@@ -57,7 +57,7 @@ class Worker:
         self.handlers: dict[str, Handler] = {
             "email": self.send_email,
             "campaign": lambda conn, payload: integrations.to_campaign(conn, payload, self.http),
-            "ledger": lambda conn, payload: integrations.to_ledger(conn, payload, app.base_url, self.http),
+            "ledger": lambda conn, payload: integrations.to_ledger(conn, payload, app.public_url, self.http),
             "webhook": lambda conn, payload: integrations.to_webhook(conn, payload, self.http),
         }
         self._housekept: datetime | None = None
@@ -193,7 +193,7 @@ class Worker:
         if ctx is None:
             return Outcome.done("submission deleted")
         if payload["template"] == "notification":
-            message = emails.notification(ctx, payload["to"], self.app.base_url)
+            message = emails.notification(ctx, payload["to"], self.app.public_url)
         else:
             message = emails.autoreply(ctx)
         try:

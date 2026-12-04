@@ -8,7 +8,7 @@ import { api, onSessionEnded, setCsrfToken, type AuthStatus, type Session } from
 import { Login } from './pages/Login';
 import { Setup } from './pages/Setup';
 import { Shell } from './pages/Shell';
-import { navigate } from './router';
+import { HUB, navigate } from './router';
 import { SessionContext } from './session';
 import { describe, Notice } from './ui';
 
@@ -36,7 +36,8 @@ export function App() {
     onSessionEnded(signedOut);
     api<AuthStatus>('/auth/status')
       .then((status) => {
-        if (status.setup_required) setState({ kind: 'setup' });
+        if (status.hub && !status.user) setState({ kind: 'error', message: 'Open Forms from StudioHub.' });
+        else if (status.setup_required) setState({ kind: 'setup' });
         else if (status.user) signedIn(status.user);
         else setState({ kind: 'login' });
       })
@@ -59,6 +60,11 @@ export function App() {
       return <Login onDone={signedIn} />;
     case 'app': {
       const signOut = async () => {
+        // Behind StudioHub, signing out is the hub's: back to its dashboard.
+        if (HUB) {
+          location.href = '/';
+          return;
+        }
         await api('/auth/logout', 'POST').catch(() => undefined);
         signedOut();
       };

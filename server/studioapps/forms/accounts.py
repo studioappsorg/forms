@@ -96,7 +96,14 @@ def create_user(
 
 
 def public_user(row: sqlite3.Row) -> dict[str, Any]:
-    return {k: row[k] for k in ("id", "email", "name", "role", "created_at", "last_login_at")}
+    found = {k: row[k] for k in ("id", "email", "name", "role", "created_at", "last_login_at")}
+    found["active"] = bool(row["active"])
+    found["signs_in_with"] = "studiohub" if row["hub_user_id"] else "password"
+    return found
+
+
+def token_hash(token: str) -> str:
+    return _token_hash(token)
 
 
 def authenticate_password(conn: sqlite3.Connection, email: str, password: str) -> sqlite3.Row | None:
@@ -104,7 +111,7 @@ def authenticate_password(conn: sqlite3.Connection, email: str, password: str) -
     if row is None:
         check_password(password, _DUMMY_HASH)
         return None
-    return row if check_password(password, row["password_hash"]) else None
+    return row if check_password(password, row["password_hash"]) and row["active"] else None
 
 
 # ---------------------------------------------------------------------------
@@ -153,7 +160,7 @@ def load_session(conn: sqlite3.Connection, token: str) -> Session | None:
     """The session for a cookie value, extending it while it's in use."""
     row = conn.execute(
         "SELECT s.token_hash, s.csrf_token, s.expires_at, s.last_seen_at, u.id, u.name, u.email, u.role"
-        " FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+        " FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.active = 1",
         (_token_hash(token),),
     ).fetchone()
     moment = datetime.now(UTC)

@@ -19,6 +19,11 @@ export function Account() {
   return (
     <>
       <PageHeader title="Your account" intro={`Logged in as ${session.user.email}.`} />
+      {session.user.signs_in_with === 'studiohub' ? (
+        <div class="card">
+          <p>You sign in with StudioHub. Change your name, email and password there.</p>
+        </div>
+      ) : (
       <form class="card form-card" onSubmit={onSubmit}>
         <h2>Change password</h2>
         {error && <Notice tone="error">{error}</Notice>}
@@ -44,6 +49,7 @@ export function Account() {
           <Button type="submit" variant="primary" busy={busy}>Change password</Button>
         </div>
       </form>
+      )}
     </>
   );
 }

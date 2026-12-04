@@ -102,7 +102,7 @@ def migrate(settings: Settings) -> list[str]:
 
     An existing database is copied to the backups folder before anything changes.
     """
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    settings.folder.mkdir(parents=True, exist_ok=True)
     conn = connect(settings.database_path)
     try:
         conn.execute(

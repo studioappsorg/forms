@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-  answerText, api, type Form, type InboxView, type Submission, type SubmissionDetail, type SubmissionPage,
+  answerText, api, apiUrl, type Form, type InboxView, type Submission, type SubmissionDetail, type SubmissionPage,
   type SubmissionStatus,
 } from '../api';
 import { Button, describe, formatDate, Notice, useDebounced } from '../ui';
@@ -151,7 +151,7 @@ function Inbox({ form }: { form: Form }) {
                  value={search} onInput={(e) => setSearch(e.currentTarget.value)} />
           <label class="inline-field">From <input type="date" value={from} onInput={(e) => setFrom(e.currentTarget.value)} /></label>
           <label class="inline-field">To <input type="date" value={to} onInput={(e) => setTo(e.currentTarget.value)} /></label>
-          <a class="btn btn--plain" href={`/api/v1/forms/${form.id}/submissions.csv?${query}`} download>Export CSV</a>
+          <a class="btn btn--plain" href={apiUrl(`/forms/${form.id}/submissions.csv?${query}`)} download>Export CSV</a>
           <Button onClick={() => void deleteOlder()}>Delete old…</Button>
         </div>
       </div>
@@ -320,7 +320,7 @@ function Detail({ base, id, onChange, onDeleted }: {
               {f.type === 'file' ? (
                 detail.files.filter((file) => file.field_key === f.key).map((file) => (
                   <div key={file.id}>
-                    <a href={`/api/v1${base}/${detail.id}/files/${file.id}`} download>⇩ {file.name}</a>
+                    <a href={apiUrl(`${base}/${detail.id}/files/${file.id}`)} download>⇩ {file.name}</a>
                     <span class="muted small"> {Math.max(1, Math.round(file.size / 1024)).toLocaleString()} KB</span>
                   </div>
                 ))

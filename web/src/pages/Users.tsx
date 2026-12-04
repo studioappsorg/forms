@@ -2,6 +2,7 @@
 
 import { useState } from 'preact/hooks';
 import { api, type Role, type User } from '../api';
+import { HUB } from '../router';
 import { useSession } from '../session';
 import { Button, describe, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
@@ -9,7 +10,8 @@ const ROLES: Array<[Role, string]> = [['member', 'Member'], ['owner', 'Owner']];
 
 export function Users() {
   const { session } = useSession();
-  const isOwner = session.user.role === 'owner';
+  // Behind StudioHub, people and their roles are managed there: this page only shows them.
+  const isOwner = session.user.role === 'owner' && !HUB;
   const [users, reload] = useLoad(() => api<{ data: User[] }>('/users'));
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +37,11 @@ export function Users() {
         intro="People who can log in to Forms. Owners also manage logins and API keys."
         actions={isOwner && !adding && <Button variant="primary" onClick={() => setAdding(true)}>Add a person</Button>}
       />
+      {HUB && (
+        <Notice tone="info">
+          People, and whether they're an owner or a member, are managed in StudioHub (Account → People).
+        </Notice>
+      )}
       {adding && <AddUser onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />}
       {error && <Notice tone="error">{error}</Notice>}
       <Loading result={users}>

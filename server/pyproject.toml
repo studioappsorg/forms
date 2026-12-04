@@ -14,6 +14,7 @@ dependencies = [
   "markdown-it-py>=3.0",
   # Windows has no time zone database of its own; this supplies it (and in slim containers).
   "tzdata>=2024.1",
+  "cryptography>=43",  # checking StudioHub's signed calls
 ]
 
 [project.optional-dependencies]

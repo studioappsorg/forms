@@ -64,7 +64,7 @@ class PreviewRequest(Strict):
 
 def _base(request: Request) -> str:
     app: AppSettings = request.app.state.settings
-    return app.base_url
+    return app.public_url
 
 
 COUNTS = (

@@ -1,7 +1,7 @@
 /** Settings → Captcha (opt-in) and Privacy requests (find, export or erase someone's answers). */
 
 import { useState } from 'preact/hooks';
-import { api, type Settings } from '../api';
+import { api, apiUrl, type Settings } from '../api';
 import { Button, describe, Field, Notice, Select, useSubmit } from '../ui';
 
 export function CaptchaCard({ settings, onSaved }: { settings: Settings; onSaved: () => void }) {
@@ -81,7 +81,7 @@ export function PrivacyCard() {
             <p><strong>{found.answers} answer{found.answers === 1 ? '' : 's'}</strong> hold {found.email}:{' '}
               {Object.entries(found.forms).map(([name, n]) => `${name} (${n})`).join(', ')}</p>
             <div class="actions">
-              <a class="btn btn--plain" href={`/api/v1/privacy/export?email=${encodeURIComponent(found.email)}`} download>Download a copy (JSON)</a>
+              <a class="btn btn--plain" href={apiUrl(`/privacy/export?email=${encodeURIComponent(found.email)}`)} download>Download a copy (JSON)</a>
               <Button variant="danger" onClick={() => void erase()}>Delete them all</Button>
             </div>
           </div>

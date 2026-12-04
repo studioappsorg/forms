@@ -6,6 +6,22 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
+/** Where the app lives: "" on its own, "/forms" behind StudioHub (index.html says). */
+export const BASE: string = ((window as unknown as { __BASE__?: string }).__BASE__ ?? '').replace(/\/$/, '');
+
+/** True behind StudioHub: it signs people in and manages who can use the app. */
+export const HUB: boolean = (window as unknown as { __HUB__?: boolean }).__HUB__ === true;
+
+/** An app path ("/forms") as a full address path ("/forms/forms" behind StudioHub). */
+export function href(path: string): string {
+  return BASE + path;
+}
+
+function appPath(): string {
+  const path = location.pathname;
+  return BASE && path.startsWith(BASE) ? path.slice(BASE.length) || '/' : path;
+}
+
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 window.addEventListener('popstate', notify);
@@ -26,9 +42,9 @@ export function onLeave(guard: LeaveGuard): () => void {
 
 /** Go to `to` within the app, once any `onLeave` guard has finished. */
 export function navigate(to: string, { replace = false } = {}): void {
-  if (to === location.pathname + location.search) return;
+  if (to === appPath() + location.search) return;
   const go = () => {
-    history[replace ? 'replaceState' : 'pushState'](null, '', to);
+    history[replace ? 'replaceState' : 'pushState'](null, '', BASE + to);
     notify();
   };
   const guard = leaveGuard;
@@ -41,9 +57,9 @@ export function navigate(to: string, { replace = false } = {}): void {
 }
 
 export function usePath(): string {
-  const [path, setPath] = useState(location.pathname);
+  const [path, setPath] = useState(appPath());
   useEffect(() => {
-    const update = () => setPath(location.pathname);
+    const update = () => setPath(appPath());
     listeners.add(update);
     return () => {
       listeners.delete(update);
@@ -81,7 +97,7 @@ export function Link({ href, children, ...rest }: LinkProps) {
     navigate(href);
   };
   return (
-    <a href={href} onClick={onClick} {...rest}>
+    <a href={BASE + href} onClick={onClick} {...rest}>
       {children}
     </a>
   );

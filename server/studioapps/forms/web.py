@@ -7,6 +7,8 @@ work on reload and from bookmarks.
 
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -19,6 +21,24 @@ _RESERVED = ("api/", "f/", "embed/")
 _NOT_BUILT = """<!doctype html><meta charset="utf-8"><title>Forms</title>
 <p style="font:16px system-ui;margin:3em">The Forms API is running, but the web app hasn't been built.
 Run <code>npm run build</code> in <code>web/</code>, or use the Docker image.</p>"""
+
+
+_index_cache: dict[tuple[str, float, str, bool], str] = {}
+
+
+def _index(settings: Settings) -> str:
+    """index.html told where the app lives. Behind StudioHub it also says so, and loads the
+    hub's bar (switching apps, signing out), served by the hub at /_hub/bar.js."""
+    path = settings.web_dir / "index.html"
+    key = (str(path), path.stat().st_mtime, settings.base_path, settings.hub)
+    if key not in _index_cache:
+        base = settings.base_path
+        tag = f'<base href="{base}/"><script>window.__BASE__={json.dumps(base)}</script>'
+        if settings.hub:
+            tag += '<script>window.__HUB__=true</script><script src="/_hub/bar.js" defer></script>'
+        _index_cache.clear()
+        _index_cache[key] = path.read_text(encoding="utf-8").replace("<head>", "<head>" + tag, 1)
+    return _index_cache[key]
 
 
 @router.get("/{path:path}")
@@ -34,4 +54,4 @@ def web_app(path: str, request: Request) -> Response:
     candidate = (root / path).resolve()
     if path and candidate.is_file() and candidate.is_relative_to(root.resolve()):
         return FileResponse(candidate, headers={"Cache-Control": "no-cache"})
-    return FileResponse(index, headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(_index(settings), headers={"Cache-Control": "no-cache"})
