@@ -1,6 +1,6 @@
 # Forms — repository and StudioHub module plan
 
-Version 0.1 · 4 Dec 2026
+Version 0.2 · 4 Dec 2026 (F0–F3 built; F4, the first release, to do)
 
 FormStudio 1.0.1 was built on 19 Nov 2026 (FastAPI, SQLite, Preact; 115 tests), before the
 Dec renames, the shared Caddy (studio-edge), the `studioapps.*` namespace package, GHCR under
@@ -38,11 +38,19 @@ list in studio-checks.
 | F3 | Installer on studio-edge, `install/server-test.sh` | Dry run and shellcheck in CI |
 | F4 | Release `v0.11.0`, studio-checks entry, StudioHub catalog entry, website redirect | `check.py live` green; Forms offered in Account > Apps |
 
-## 3. To confirm in the code (F2)
+## 3. Decided while building
 
-- Roles: FormStudio's own (likely owner and editor) become the manifest's roles, unmapped.
-- Public paths: the hosted form page (`/f/`), the embed script, the public submit and upload API,
-  and anything a respondent's browser loads. Each must keep its slash so no team page matches.
-- Where uploads are stored, so they land in the account's folder with its database.
-- Pages' integration still works through the hub (an API key per account, as today).
-- The quote-request → Ledger task link: Ledger's `POST /api/v1/tasks` was never built; left as it is.
+- Roles are Forms' own, `owner` (Owner) and `member` (Member), unmapped.
+- Public paths: `/f/` (hosted forms: shown, answered with files, the spam challenge, thanks) and
+  `/embed/` (the scripts websites embed forms with). Hosted forms inline their styles and scripts,
+  so nothing else is needed. No team page starts with either.
+- Forms was one database per install. Behind the hub each account has its own folder,
+  `<data>/<account>/forms/` (database, uploads, backups); the settings follow the account the
+  request or the worker's pass is for, so the rest of the code didn't change.
+- Behind the hub the team's pages may be framed by the hub only (`SAMEORIGIN`); hosted forms can be
+  framed anywhere, as before.
+- Pages keeps working: it lists forms with an API key through `/forms/api/v1/`, and frames
+  `/forms/f/<slug>?embed=1`.
+- The 0.1–1.0 history wasn't carried over (the 1.0.1 zip had no `.git`); the repository starts
+  from 1.0.1.
+- Ledger's `POST /api/v1/tasks` (for quote requests) still doesn't exist; left as it is.
