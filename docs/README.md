@@ -15,8 +15,9 @@ On a fresh Ubuntu or Debian server (1 GB of memory is plenty), with a domain suc
 curl -fsSL https://getstudioapps.com/forms | sudo bash
 ```
 
-The installer sets up Docker, Forms and Caddy (which gets and renews the HTTPS
-certificate), adds a `forms` command and a daily backup. Open the address it prints
+The installer sets up Docker and the server's shared Caddy (which gets and renews the HTTPS
+certificate for every Studio app on the server), runs Forms behind it, and adds a `forms` command
+and a daily backup. Open the address it prints
 and create your account straight away: the first person to open it becomes the owner.
 
 ## Getting started
@@ -184,7 +185,7 @@ The installer adds a `forms` command on the server:
 | `forms reset-password you@example.com` | A new password for someone locked out |
 | `forms create-api-key NAME` | An API key, from the server |
 
-Your data is in `/opt/studioapps/forms/data`: the database (`studioapps.forms.db`) and attached files
+Your data is in `/opt/studioapps/forms/data`: the database (`forms.db`) and attached files
 (`uploads/`). Copy `/opt/studioapps/forms/backups` somewhere else from time to time.
 
 ### Limits worth knowing

@@ -29,9 +29,11 @@ On a fresh Ubuntu or Debian server with a domain pointing at it:
 curl -fsSL https://getstudioapps.com/forms | sudo bash
 ```
 
-The installer sets up Docker, Forms and Caddy (which gets the HTTPS certificate),
-adds a `forms` command for updates, backups and logs, and backs up daily. Open the
-address it prints and create your account: the first person becomes the owner.
+The installer sets up Docker and the server's shared Caddy (which handles HTTPS for every Studio
+app on the server), runs Forms behind it, adds a `forms` command for updates, backups and logs,
+and backs up daily. Open the address it prints and create your account: the first person becomes
+the owner. See [install/README.md](install/README.md). To run it with the other Studio apps behind
+one sign-in, install [StudioHub](https://getstudioapps.com/hub) and add Forms there.
 
 ## Behind StudioHub
 

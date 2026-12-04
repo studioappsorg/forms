@@ -21,6 +21,9 @@ under the old name, so there's nothing to migrate.
 - Behind StudioHub, outgoing calls can't reach the Studio apps' own network; on a hosted hub, no
   private address.
 - Tested behind a real StudioHub and Caddy (`tests/live`, also in CI).
+- The installer runs Forms behind the server's shared Caddy (studio-edge 0.1.0, pinned by SHA-256),
+  in `/opt/studioapps/forms`, so other Studio apps can share the server. The `forms` command gains
+  `logs access` and `uninstall`. `install/server-test.sh` runs the real installer on a throwaway VM.
 - Version numbers restart at 0.11.0, like the other apps before their 1.0.
 
 ## 1.0.1

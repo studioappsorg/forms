@@ -82,10 +82,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Lint the installer
-        run: shellcheck install/install.sh
-      - name: Dry run, as people run it (piped into bash)
+      - run: shellcheck install/install.sh install/server-test.sh
+      - name: Installer dry run, as people run it (piped into bash; writes the files, starts nothing)
         run: |
-          bash install/install.sh --dry-run --dir "$RUNNER_TEMP/fs" --domain forms.example.com < /dev/null
-          shellcheck "$RUNNER_TEMP/fs/forms"
-          docker compose --project-directory "$RUNNER_TEMP/fs" config --quiet
+          bash install/install.sh --dry-run --dir "$RUNNER_TEMP/fm" --domain forms.example.com --yes < /dev/null
+          bash -n "$RUNNER_TEMP/fm/forms"
+          shellcheck "$RUNNER_TEMP/fm/forms"
+          grep -q 'FORMS_TRUSTED_PROXIES: "172.31.250.2"' "$RUNNER_TEMP/fm/compose.yml"
+          grep -q "aliases: \[forms-app\]" "$RUNNER_TEMP/fm/compose.yml"
+          if grep -q "^  caddy:" "$RUNNER_TEMP/fm/compose.yml"; then echo "::error::compose.yml has its own Caddy"; exit 1; fi
+          grep -q "reverse_proxy forms-app:8080" "$RUNNER_TEMP/fm/forms.caddy"
+          docker network create studioapps
+          docker compose --project-directory "$RUNNER_TEMP/fm" config --quiet
+      - name: The pinned shared Caddy script is published, byte for byte
+        run: |
+          version=$(sed -n 's/^EDGE_VERSION="\(.*\)"$/\1/p' install/install.sh)
+          sum=$(sed -n 's/^EDGE_SHA256="\(.*\)"$/\1/p' install/install.sh)
+          curl -fsSL "https://github.com/studioappsorg/studio-edge/releases/download/v$version/edge-$version.sh" -o edge.sh
+          echo "$sum  edge.sh" | sha256sum -c -
+
+  # The addresses job (studioappsorg/studio-checks: check.py repo . forms) joins when Forms is
+  # added to addresses.json, with its first release.
