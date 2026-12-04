@@ -1,0 +1,105 @@
+{
+  // Debug FormStudio: press F5 and pick one of these from the Run and Debug panel.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "FormStudio: server + web app in Edge",
+      "type": "debugpy",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "request": "launch",
+      "module": "formstudio.cli",
+      "args": ["serve", "--port", "8080"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "FORMSTUDIO_DATA_DIR": "${workspaceFolder}/data",
+        "FORMSTUDIO_BASE_URL": "http://localhost:8080"
+      },
+      "preLaunchTask": "dev: start",
+      // When the server is ready, open the web app in Edge with the debugger attached.
+      // Use "debugWithChrome" instead for Chrome.
+      "serverReadyAction": {
+        "pattern": "Application startup complete",
+        "uriFormat": "http://localhost:8080",
+        "action": "debugWithEdge",
+        "webRoot": "${workspaceFolder}/web/dist",
+        "killOnServerStop": true
+      },
+      "justMyCode": true,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "FormStudio without worker: server + web app in Edge",
+      "type": "debugpy",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "request": "launch",
+      "module": "formstudio.cli",
+      "args": ["serve", "--port", "8080"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "FORMSTUDIO_DATA_DIR": "${workspaceFolder}/data",
+        "FORMSTUDIO_BASE_URL": "http://localhost:8080",
+        "FORMSTUDIO_WORKER": "0"
+      },
+      "preLaunchTask": "dev: start",
+      // When the server is ready, open the web app in Edge with the debugger attached.
+      // Use "debugWithChrome" instead for Chrome.
+      "serverReadyAction": {
+        "pattern": "Application startup complete",
+        "uriFormat": "http://localhost:8080",
+        "action": "debugWithEdge",
+        "webRoot": "${workspaceFolder}/web/dist",
+        "killOnServerStop": true
+      },
+      "justMyCode": true,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Worker only",
+      "type": "debugpy",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "request": "launch",
+      "module": "formstudio.cli",
+      "args": ["worker"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "FORMSTUDIO_DATA_DIR": "${workspaceFolder}/data",
+        "FORMSTUDIO_BASE_URL": "http://localhost:8080"
+      },
+      "justMyCode": true,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Tests: this file",
+      "type": "debugpy",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q", "${file}"],
+      "cwd": "${workspaceFolder}/server",
+      "justMyCode": false,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Web app only in Edge (server already running)",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://localhost:8080",
+      "webRoot": "${workspaceFolder}/web/dist",
+      "pathMapping": { "/src/": "${workspaceFolder}/web/src/" },
+      "sourceMaps": true
+    },
+    {
+      "name": "Web app only in Chrome (server already running)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8080",
+      "webRoot": "${workspaceFolder}/web/dist",
+      "pathMapping": { "/src/": "${workspaceFolder}/web/src/" },
+      "sourceMaps": true
+    }
+  ]
+}

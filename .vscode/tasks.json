@@ -1,0 +1,72 @@
+{
+  // Terminal → Run Task… lists these.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Creates .venv and installs everything on a fresh clone; does nothing once it's set up.
+      // F5 runs this first, so there's no separate setup step.
+      "label": "dev: prepare",
+      "type": "shell",
+      "command": "node scripts/dev-setup.mjs",
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "silent", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "dev: reinstall everything",
+      "type": "shell",
+      "command": "node scripts/dev-setup.mjs --force",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      // What F5 runs before starting the server: prepare, then build the web app and keep watching.
+      "label": "dev: start",
+      "dependsOrder": "sequence",
+      "dependsOn": ["dev: prepare", "web: watch"],
+      "problemMatcher": []
+    },
+    {
+      "label": "web: build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "group": "build",
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "web: watch",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "esbuild",
+        "pattern": { "regexp": "^✘ \\[ERROR\\] (.*)$", "message": 1 },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "\\[watch\\] build started",
+          "endsPattern": "\\[watch\\] build finished"
+        }
+      }
+    },
+    {
+      "label": "web: typecheck",
+      "type": "shell",
+      "command": "npm run typecheck",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "check: everything (as on GitHub)",
+      "type": "shell",
+      "command": "cd server && ../.venv/bin/ruff check . && ../.venv/bin/ruff format --check . && ../.venv/bin/mypy formstudio && ../.venv/bin/pytest -q && cd ../web && npm run typecheck && npm run build",
+      "windows": {
+        "command": "cd server; ..\\.venv\\Scripts\\ruff check .; if ($?) { ..\\.venv\\Scripts\\ruff format --check . }; if ($?) { ..\\.venv\\Scripts\\mypy formstudio }; if ($?) { ..\\.venv\\Scripts\\pytest -q }; if ($?) { cd ../web; npm run typecheck }; if ($?) { npm run build }"
+      },
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

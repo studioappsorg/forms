@@ -1,0 +1,25 @@
+# Development stack. Owners install with the one-line installer instead.
+#   docker compose up --build
+#   docker compose exec app formstudio create-api-key --name dev
+services:
+  app:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      FORMSTUDIO_BASE_URL: http://localhost:8080
+    volumes:
+      - data:/data
+
+  # Catches every email the app sends, for testing without a real provider.
+  # Web UI: http://localhost:8025   SMTP: mailpit:1025 (choose "SMTP server" in Settings)
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"   # SMTP, for a server run outside Docker (e.g. from VS Code)
+
+volumes:
+  data:
