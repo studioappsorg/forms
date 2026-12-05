@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1 (2026-12-05)
+
+- **No stray scrollbar behind StudioHub.** Screens that fill the window take the StudioHub
+  bar's height off, using the `--studiohub-bar` variable the bar sets (StudioHub 0.1.3 and later).
+  On its own, the app fills the window as before.
+
 ## 0.11.0 (2026-12-04)
 
 FormStudio is now **Forms**, and joins the other Studio apps' layout. Nothing was ever released
