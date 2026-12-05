@@ -393,7 +393,7 @@ def _submit(settings: Settings, slug: str, incoming: Incoming, limiter: spam.Rat
             if not reason:
                 _save_files(conn, settings, row["id"], submission_id, definition, incoming.files, answers)
                 email = contact_details(definition, result.answers).get("email", "")
-                jobs.after_submission(conn, row, submission_id, email, answers)
+                jobs.after_submission(conn, row, submission_id, email, answers, hub=settings.hub)
 
         success = definition.success
         if as_json:

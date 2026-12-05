@@ -78,9 +78,14 @@ def after_submission(
     submission_id: str,
     email: str,
     answers: Mapping[str, object] | None = None,
+    *,
+    hub: bool = False,
 ) -> None:
     """Queue what a new answer sets off: the notification, the auto-reply, and passing it on
-    to Campaign, Ledger and webhooks. Each is its own job."""
+    to Campaign, Ledger and webhooks. Each is its own job. Behind StudioHub, the hub hears of it
+    too, for its activity feed."""
+    if hub:
+        enqueue(conn, "hub", {}, submission_id=submission_id)
     settings = load_settings(form["settings"])
     answers = answers or {}
     routing = settings.routing

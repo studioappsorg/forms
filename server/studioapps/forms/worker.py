@@ -59,6 +59,7 @@ class Worker:
             "campaign": lambda conn, payload: integrations.to_campaign(conn, payload, self.http),
             "ledger": lambda conn, payload: integrations.to_ledger(conn, payload, app.public_url, self.http),
             "webhook": lambda conn, payload: integrations.to_webhook(conn, payload, self.http),
+            "hub": lambda conn, payload: integrations.to_hub(conn, payload, app, self.http),
         }
         self._housekept: datetime | None = None
 

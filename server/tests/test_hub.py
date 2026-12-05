@@ -88,8 +88,16 @@ def _fresh() -> Iterator[None]:
 
 @pytest.fixture
 def behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
-    jwks = {"keys": [{"kty": "OKP", "crv": "Ed25519", "kid": KID,
-                      "x": _b64(KEY.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw))}]}  # fmt: skip
+    jwks = {
+        "keys": [
+            {
+                "kty": "OKP",
+                "crv": "Ed25519",
+                "kid": KID,
+                "x": _b64(KEY.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)),
+            }
+        ]
+    }
 
     def fake_hub(url: str, credential: str = "") -> dict[str, Any]:
         if url == "http://hub:8090/.well-known/jwks.json":
@@ -367,7 +375,57 @@ def test_stats(app: TestClient) -> None:
     form = make_form(app)
     answer(app, form["slug"])
     found = app.get("/_studio/accounts/acme/stats", headers=signed()).json()
-    assert found == {"forms": 1, "answers_last_7_days": 1, "unread_answers": 1}
+    assert found == {"stats": {"forms": 1, "answers_week": 1, "unread": 1}}
+
+
+def test_home_attention_and_activity(app: TestClient, behind: Settings) -> None:
+    """Contract 2 (StudioHub's Home): unread answers form by form, and each new answer told to
+    the hub, from Forms' own job queue, as the event its webhooks send."""
+    from studioapps.forms import esp, integrations
+
+    manifest = app.get("/_studio/manifest").json()
+    assert manifest["contract"] == 2 and manifest["attention"] is True
+    assert manifest["events"][0]["type"] == "submission.created" and manifest["events"][0]["feed"] is True
+    form = make_form(app)
+    answer(app, form["slug"])
+    answer(app, form["slug"])
+    items = app.get("/_studio/accounts/acme/attention?user=usr_ada", headers=signed()).json()["items"]
+    assert items == [
+        {
+            "key": f"unread-{form['id']}",
+            "text": f"2 unread answers to {form['name']}",
+            "count": 2,
+            "level": "normal",
+            "link": f"/forms/forms/{form['id']}/submissions",
+        }
+    ]
+    assert app.get("/_studio/accounts/acme/attention").status_code == 401
+
+    sent: list[tuple[str, dict[str, Any], dict[str, str]]] = []
+
+    def hub(method: str, url: str, **kw: Any) -> esp.Response:
+        sent.append((url, json.loads(kw["raw_json"]), kw["headers"]))
+        return esp.Response(204, None)
+
+    with account("acme"):
+        conn = connect(behind.database_path)
+        try:
+            queued = conn.execute("SELECT * FROM jobs WHERE kind = 'hub' ORDER BY created_at").fetchall()
+            assert len(queued) == 2
+            payload = {**json.loads(queued[0]["payload"]), "_submission": queued[0]["submission_id"]}
+            outcome = integrations.to_hub(conn, payload, behind, hub)
+        finally:
+            conn.close()
+    assert outcome.kind == "done"
+    url, body, headers = sent[0]
+    assert (
+        url == "http://hub:8090/_hub/api/apps/forms/events"
+        and headers["Authorization"] == "Bearer shc_secret"
+    )
+    assert body["type"] == "submission.created" and body["account"] == "acme"
+    assert body["id"] == f"submission-{queued[0]['submission_id']}"
+    assert body["link"] == f"/forms/forms/{form['id']}/submissions?open={queued[0]['submission_id']}"
+    assert body["data"]["form"]["id"] == form["id"] and body["data"]["from"]
 
 
 def test_a_settled_session_writes_nothing(app: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -18,6 +18,7 @@ from collections.abc import Callable
 from typing import Any
 
 from . import emails, esp
+from .config import Settings
 from .formsettings import load as load_settings
 from .jobs import Outcome
 from .repositories import forms
@@ -242,3 +243,44 @@ def to_webhook(conn: sqlite3.Connection, payload: dict[str, Any], http: Requeste
     if reply.status in (408, 425, 429) or reply.status >= 500:
         return Outcome.retry(f"{payload['url']} answered {reply.status}")
     return Outcome.failed(f"{payload['url']} answered {reply.status}: {esp._detail(reply.body)}")
+
+
+def to_hub(
+    conn: sqlite3.Connection, payload: dict[str, Any], settings: Settings, http: Requester = esp.request
+) -> Outcome:
+    """Tell StudioHub about a new answer, for its activity feed (contract 2 events): the same
+    event as the webhooks send, `submission.created`. The hub keeps an id it already has once."""
+    from .config import CURRENT_ACCOUNT
+    from .hub import SLUG
+
+    name = CURRENT_ACCOUNT.get()
+    if not (settings.hub and settings.hub_url and settings.app_credential and name):
+        return Outcome.done("not behind StudioHub")
+    found = _context(conn, payload["_submission"])
+    if found is None:
+        return Outcome.done("answer deleted")
+    form, submission, definition, _ = found
+    body = {
+        "id": f"submission-{submission['id']}",
+        "type": "submission.created",
+        "account": name,
+        "occurred_at": submission["created_at"],
+        "data": {
+            "form": {"id": form["id"], "name": form["name"], "title": definition.title},
+            "from": submission["name"] or submission["email"] or "Someone",
+            "submission_id": submission["id"],
+        },
+        "link": f"{settings.base_path}/forms/{form['id']}/submissions?open={submission['id']}",
+    }
+    raw = json.dumps(body, separators=(",", ":")).encode()
+    url = f"{settings.hub_url}/_hub/api/apps/{SLUG}/events"
+    try:
+        auth = {"Authorization": f"Bearer {settings.app_credential}"}
+        reply = http("POST", url, headers=auth, raw_json=raw, timeout=10)
+    except (esp.Unreachable, esp.NoAnswer) as exc:
+        return Outcome.retry(f"Couldn't reach StudioHub: {exc}")
+    if 200 <= reply.status < 300:
+        return Outcome.done(f"{reply.status}")
+    if reply.status in (408, 425, 429) or reply.status >= 500:
+        return Outcome.retry(f"StudioHub answered {reply.status}")
+    return Outcome.failed(f"StudioHub answered {reply.status}: {esp._detail(reply.body)}")
