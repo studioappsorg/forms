@@ -72,7 +72,7 @@ MANIFEST: dict[str, Any] = {
     "slug": SLUG,
     "name": "Forms",
     "version": __version__,
-    "contract": 1,
+    "contract": 2,
     "roles": ROLES,
     "default_role": "member",
     "port": 8080,
@@ -81,6 +81,21 @@ MANIFEST: dict[str, Any] = {
     "public_paths": ["/f/", "/embed/"],
     # Scripts and other Studio apps (Pages lists forms) call the API with one of the account's keys.
     "api_paths": ["/api/v1/"],
+    # Contract 2: StudioHub's Home (design §7): figures, things needing attention, activity.
+    "stats": [
+        {
+            "id": "answers_week",
+            "label": "New answers this week",
+            "format": "number",
+            "link": f"/{SLUG}/forms",
+        },
+        {"id": "unread", "label": "Unread answers", "format": "number", "link": f"/{SLUG}/forms"},
+        {"id": "forms", "label": "Forms", "format": "number", "link": f"/{SLUG}/forms"},
+    ],
+    "attention": True,
+    "events": [
+        {"type": "submission.created", "summary": "New answer to {form.title} from {from}", "feed": True},
+    ],
 }
 
 ACCOUNT_ID = re.compile(r"^acc_[A-Za-z0-9]{1,36}$")
@@ -662,7 +677,7 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
 
     @router.get("/accounts/{name}/stats", dependencies=signed)
     def stats(name: str) -> dict[str, Any]:
-        """A few numbers for the hub's dashboard."""
+        """Figures for StudioHub's Home."""
         conn = _open(settings, name)
         try:
             week = _iso(datetime.now(UTC) - timedelta(days=7))
@@ -673,7 +688,31 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
             forms = conn.execute("SELECT COUNT(*) FROM forms").fetchone()[0]
         finally:
             conn.close()
-        return {"forms": forms, "answers_last_7_days": answers, "unread_answers": unread}
+        return {"stats": {"answers_week": answers, "unread": unread, "forms": forms}}
+
+    @router.get("/accounts/{name}/attention", dependencies=signed)
+    def attention(name: str, user: str = "") -> dict[str, Any]:
+        """Unread answers, form by form: owners and members alike read the inbox."""
+        conn = _open(settings, name)
+        try:
+            rows = conn.execute(
+                "SELECT f.id, f.name, COUNT(*) AS unread FROM submissions s JOIN forms f ON f.id = s.form_id"
+                " WHERE s.status = 'new' GROUP BY f.id ORDER BY unread DESC, f.name LIMIT 5"
+            ).fetchall()
+        finally:
+            conn.close()
+        return {
+            "items": [
+                {
+                    "key": f"unread-{r['id']}",
+                    "text": f"{r['unread']} unread answer{'s' if r['unread'] != 1 else ''} to {r['name']}",
+                    "count": r["unread"],
+                    "level": "normal",
+                    "link": f"{settings.base_path}/forms/{r['id']}/submissions",
+                }
+                for r in rows
+            ]
+        }
 
     @router.get("/accounts/{name}/local-users", dependencies=signed)
     def local_users(name: str) -> dict[str, Any]:
