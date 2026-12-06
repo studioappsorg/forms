@@ -563,3 +563,28 @@ def test_automations_get_an_answer(app: TestClient, behind: Settings) -> None:
     assert no_key.status_code == 422
     unknown = app.post("/_studio/accounts/acme/actions/form.delete", json={}, headers={**signed(), **key})
     assert unknown.status_code == 404
+
+
+def test_a_hosted_form_sends_its_answer_to_forms_not_the_hub(app: TestClient) -> None:
+    """Behind StudioHub, Forms lives under /forms: the page's own form address, its spam check
+    and the thank-you page must all be under it, or the browser posts to the hub (405)."""
+    form = make_form(app)
+    page = app.get(f"/forms/f/{form['slug']}", headers=visitor())
+    action = re.search(r'<form class="fs-form" method="post" action="([^"]+)"', page.text)
+    assert action is not None and action.group(1) == f"/forms/f/{form['slug']}"
+    embedded = app.get(f"/forms/f/{form['slug']}?embed=1", headers=visitor())
+    assert f'action="/forms/f/{form["slug"]}?embed=1"' in embedded.text
+    token = re.search(r'name="fs_t" value="([^"]+)"', page.text)
+    sent = app.post(
+        action.group(1),
+        data={
+            "name": "Cara",
+            "email": "cara@example.com",
+            "kind": "Wedding",
+            "fs_t": token.group(1) if token else "",
+        },
+        headers=visitor(),
+        follow_redirects=False,
+    )
+    assert sent.status_code == 303, sent.text
+    assert sent.headers["location"] == f"/forms/f/{form['slug']}/thanks"
