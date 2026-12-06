@@ -188,7 +188,7 @@ class Worker:
 
     def send_email(self, conn: sqlite3.Connection, payload: dict[str, Any]) -> Outcome:
         try:
-            ctx = emails.context(conn, payload["_submission"])
+            ctx = emails.context(conn, payload["_submission"], own_sender=not self.app.hub)
         except emails.CantSend as exc:
             return Outcome.retry(str(exc))
         if ctx is None:
@@ -197,6 +197,10 @@ class Worker:
             message = emails.notification(ctx, payload["to"], self.app.public_url)
         else:
             message = emails.autoreply(ctx)
+        if self.app.hub:  # the hub sends it, with the account's sending setup (design §5.3)
+            from .integrations import mail_to_hub
+
+            return mail_to_hub(message, self.app)
         try:
             result = self.provider().send(mailer.build(message))
         except ProviderUnavailable as exc:

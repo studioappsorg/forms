@@ -75,8 +75,13 @@ def request(
     files: dict[str, tuple[str, bytes, str]] | None = None,
     basic_auth: tuple[str, str] | None = None,
     timeout: float = TIMEOUT_SECONDS,
+    check: bool = True,
 ) -> Response:
-    """One HTTPS request. Any status is returned; only transport problems raise."""
+    """One HTTPS request. Any status is returned; only transport problems raise.
+
+    `check=False` skips DESTINATION_CHECK, for StudioHub's own address only (STUDIO_HUB_URL, set by
+    the hub, never by a person): it's on the Studio apps' network, which the check exists to keep
+    webhooks and integrations away from."""
     sent_headers = {"Accept": "application/json", "User-Agent": "Forms", **(headers or {})}
     data: bytes | None = None
     if raw_json is not None:
@@ -90,7 +95,7 @@ def request(
     if basic_auth:
         token = base64.b64encode(f"{basic_auth[0]}:{basic_auth[1]}".encode()).decode()
         sent_headers["Authorization"] = f"Basic {token}"
-    if DESTINATION_CHECK is not None:
+    if check and DESTINATION_CHECK is not None:
         try:
             DESTINATION_CHECK(url)
         except ValueError as exc:
