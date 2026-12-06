@@ -202,12 +202,98 @@ def signature(secret: str, timestamp: int, body: bytes) -> str:
     return f"t={timestamp},v1={digest}"
 
 
-def webhook_body(conn: sqlite3.Connection, submission_id: str) -> dict[str, Any] | None:
+# ---------------------------------------------------------------------------
+# The answer as an event (contract 2): the hub, automations and webhooks all get the same one
+
+EVENT = "response.received"
+
+
+def response_data(conn: sqlite3.Connection, submission_id: str) -> dict[str, Any] | None:
+    """An answer as automations see it: `{{event.email}}`, `{{event.answers.<question>}}`,
+    `{{event.consent}}`. Also what the `response.get` action gives back."""
     found = _context(conn, submission_id)
     if found is None:
         return None
     form, submission, definition, answers = found
+    contact = contact_details(definition, answers)
+    consents = conn.execute(
+        "SELECT field_key, wording FROM consent_records WHERE submission_id = ? ORDER BY id", (submission_id,)
+    ).fetchall()
+    sender = submission["name"] or contact.get("name", "") or submission["email"] or "Someone"
     return {
+        "response_id": submission["id"],
+        "form_id": form["id"],
+        "form_name": form["name"],
+        "form": {"id": form["id"], "name": form["name"], "title": definition.title},
+        "name": submission["name"] or contact.get("name", ""),
+        "email": submission["email"] or contact.get("email", ""),
+        "phone": contact.get("phone", ""),
+        "contact": contact,
+        "answers": answers,
+        "questions": [{"key": f.key, "label": f.label, "type": f.type} for f in definition.inputs()],
+        "consent": bool(consents),
+        "consents": [{"field": c["field_key"], "wording": c["wording"]} for c in consents],
+        "created_at": submission["created_at"],
+        "from": sender,
+        "submission_id": submission["id"],
+    }
+
+
+EXAMPLE: dict[str, Any] = {
+    "response_id": "sub_01JEXAMPLE0000000000000000",
+    "form_id": "frm_01JEXAMPLE0000000000000000",
+    "form_name": "Newsletter signup",
+    "form": {"id": "frm_01JEXAMPLE0000000000000000", "name": "Newsletter signup", "title": "Join our list"},
+    "name": "Sam Lee",
+    "email": "sam@example.com",
+    "phone": "",
+    "contact": {"name": "Sam Lee", "email": "sam@example.com"},
+    "answers": {"name": "Sam Lee", "email": "sam@example.com", "consent": True},
+    "questions": [
+        {"key": "name", "label": "Your name", "type": "short_text"},
+        {"key": "email", "label": "Email", "type": "email"},
+        {"key": "consent", "label": "Send me news", "type": "consent"},
+    ],
+    "consent": True,
+    "consents": [{"field": "consent", "wording": "Send me news"}],
+    "created_at": "2026-12-06T03:00:00Z",
+    "from": "Sam Lee",
+    "submission_id": "sub_01JEXAMPLE0000000000000000",
+}
+"""The manifest's example, for the hub's "Test with a sample"."""
+
+
+def event_body(
+    conn: sqlite3.Connection, submission_id: str, account: str | None, base_path: str = ""
+) -> dict[str, Any] | None:
+    """The contract 2 event body (design §4.3), sent to the hub and to webhooks alike."""
+    data = response_data(conn, submission_id)
+    if data is None:
+        return None
+    return {
+        "id": f"response-{submission_id}",
+        "type": EVENT,
+        "account": account,
+        "occurred_at": data["created_at"],
+        "actor": (
+            {"type": "customer", "email": data["email"], "name": data["name"]} if data["email"] else None
+        ),
+        "data": data,
+        "link": f"{base_path}/forms/{data['form_id']}/submissions?open={submission_id}",
+    }
+
+
+def webhook_body(conn: sqlite3.Connection, submission_id: str) -> dict[str, Any] | None:
+    """The contract 2 event, plus (until 0.16) the keys webhooks had before 0.14."""
+    from .config import CURRENT_ACCOUNT
+
+    found = _context(conn, submission_id)
+    event = event_body(conn, submission_id, CURRENT_ACCOUNT.get() or None)
+    if found is None or event is None:
+        return None
+    form, submission, definition, answers = found
+    return {
+        **event,
         "event": "submission.created",
         "form": {"id": form["id"], "name": form["name"], "slug": form["slug"], "title": definition.title},
         "submission": {
@@ -228,7 +314,7 @@ def to_webhook(conn: sqlite3.Connection, payload: dict[str, Any], http: Requeste
     raw = json.dumps(body, separators=(",", ":")).encode()
     headers = {
         "User-Agent": USER_AGENT,
-        "X-Forms-Event": "submission.created",
+        "X-Forms-Event": EVENT,
         "X-Forms-Delivery": payload["_job"],
         "X-Forms-Signature": signature(payload["secret"], int(time.time()), raw),
     }
@@ -248,30 +334,17 @@ def to_webhook(conn: sqlite3.Connection, payload: dict[str, Any], http: Requeste
 def to_hub(
     conn: sqlite3.Connection, payload: dict[str, Any], settings: Settings, http: Requester = esp.request
 ) -> Outcome:
-    """Tell StudioHub about a new answer, for its activity feed (contract 2 events): the same
-    event as the webhooks send, `submission.created`. The hub keeps an id it already has once."""
+    """Tell StudioHub about a new answer (contract 2): `response.received`, for its activity feed
+    and its automations. The same event the webhooks send. The hub keeps an id it already has once."""
     from .config import CURRENT_ACCOUNT
     from .hub import SLUG
 
     name = CURRENT_ACCOUNT.get()
     if not (settings.hub and settings.hub_url and settings.app_credential and name):
         return Outcome.done("not behind StudioHub")
-    found = _context(conn, payload["_submission"])
-    if found is None:
+    body = event_body(conn, payload["_submission"], name, settings.base_path)
+    if body is None:
         return Outcome.done("answer deleted")
-    form, submission, definition, _ = found
-    body = {
-        "id": f"submission-{submission['id']}",
-        "type": "submission.created",
-        "account": name,
-        "occurred_at": submission["created_at"],
-        "data": {
-            "form": {"id": form["id"], "name": form["name"], "title": definition.title},
-            "from": submission["name"] or submission["email"] or "Someone",
-            "submission_id": submission["id"],
-        },
-        "link": f"{settings.base_path}/forms/{form['id']}/submissions?open={submission['id']}",
-    }
     raw = json.dumps(body, separators=(",", ":")).encode()
     url = f"{settings.hub_url}/_hub/api/apps/{SLUG}/events"
     try:

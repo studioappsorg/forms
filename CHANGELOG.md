@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.0 (2026-12-06)
+
+StudioHub automations (F6, contract 2):
+
+- **Event `response.received`** for each answer, to the hub and to webhooks alike: the answer's
+  form, name, email, phone, answers, contact details and whether consent was ticked
+  (`docs/integrations.md`). The manifest carries an example, for the hub's "Test with a sample".
+- **Action `response.get`** for the hub's automations, at `POST /_studio/accounts/{a}/actions/{action}`,
+  signed. A call that worked is kept for 7 days under its `Idempotency-Key`, so a retry never
+  does it twice; a missing answer is `422`.
+- **Webhooks send the contract 2 body** (`id`, `type`, `account`, `occurred_at`, `actor`, `data`,
+  `link`), with `X-Forms-Event: response.received`. The keys sent before (`event`, `form`,
+  `submission`) are still there until 0.16.
+
 ## 0.11.1 (2026-12-05)
 
 - **No stray scrollbar behind StudioHub.** Screens that fill the window take the StudioHub
