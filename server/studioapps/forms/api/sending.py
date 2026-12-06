@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import EmailStr
 
 from .. import emails, esp, mailer
@@ -72,8 +72,13 @@ def status(conn: Db) -> dict[str, Any]:
 
 
 @router.get("", summary="The email service and whether it's ready")
-def get_status(conn: Db, _: ReadKey) -> dict[str, Any]:
-    return status(conn)
+def get_status(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
+    """Behind StudioHub, emails go through the hub (StudioHub design §5.3): ready, nothing to set
+    up here, `through_hub` true."""
+    found = status(conn)
+    if request.app.state.settings.hub:
+        return {**found, "ready": True, "problems": [], "through_hub": True}
+    return {**found, "through_hub": False}
 
 
 @router.post("/check", summary="Check the connection to the email service")

@@ -16,6 +16,7 @@ import time
 import urllib.parse
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import quote
 
 from . import emails, esp
 from .config import Settings
@@ -331,6 +332,39 @@ def to_webhook(conn: sqlite3.Connection, payload: dict[str, Any], http: Requeste
     return Outcome.failed(f"{payload['url']} answered {reply.status}: {esp._detail(reply.body)}")
 
 
+def mail_to_hub(message: Any, settings: Settings, http: Requester = esp.request) -> Outcome:
+    """Behind StudioHub, Forms' emails go through the hub (StudioHub design §5.3): it sends them
+    with the account's sending setup, branded through Campaign's Notifications when there is one.
+    If the hub can't be reached the job waits and tries again; it never sends another way."""
+    from .config import CURRENT_ACCOUNT
+    from .hub import SLUG
+
+    name = CURRENT_ACCOUNT.get()
+    if not (settings.hub_url and settings.app_credential and name):
+        return Outcome.retry("StudioHub isn't set up for this account yet")
+    body = {
+        "to": message.to,
+        "subject": message.subject,
+        "text": message.text,
+        "html": message.html,
+        "from_name": message.from_name,
+        "from_email": message.from_email,
+        "reply_to": message.reply_to,
+    }
+    url = f"{settings.hub_url}/_hub/api/apps/{SLUG}/accounts/{quote(name)}/mail"
+    try:
+        auth = {"Authorization": f"Bearer {settings.app_credential}"}
+        reply = http("POST", url, headers=auth, json_body=body, timeout=10, check=False)
+    except (esp.Unreachable, esp.NoAnswer) as exc:
+        return Outcome.retry(f"Couldn't reach StudioHub: {exc}")
+    if 200 <= reply.status < 300:
+        mail_id = reply.body.get("id", "") if isinstance(reply.body, dict) else ""
+        return Outcome.done(f"Handed to StudioHub {mail_id}".strip())
+    if reply.status in (408, 425, 429) or reply.status >= 500:
+        return Outcome.retry(f"StudioHub answered {reply.status}")
+    return Outcome.failed(f"StudioHub refused it ({reply.status}): {esp._detail(reply.body)}")
+
+
 def to_hub(
     conn: sqlite3.Connection, payload: dict[str, Any], settings: Settings, http: Requester = esp.request
 ) -> Outcome:
@@ -349,7 +383,7 @@ def to_hub(
     url = f"{settings.hub_url}/_hub/api/apps/{SLUG}/events"
     try:
         auth = {"Authorization": f"Bearer {settings.app_credential}"}
-        reply = http("POST", url, headers=auth, raw_json=raw, timeout=10)
+        reply = http("POST", url, headers=auth, raw_json=raw, timeout=10, check=False)
     except (esp.Unreachable, esp.NoAnswer) as exc:
         return Outcome.retry(f"Couldn't reach StudioHub: {exc}")
     if 200 <= reply.status < 300:

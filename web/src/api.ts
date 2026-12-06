@@ -318,6 +318,8 @@ export interface SendingStatus {
   problems: string[];
   last_check: { ok: boolean; message: string; checked_at: string } | null;
   unsent: number;
+  /** Behind StudioHub: emails go through the hub, with the account's sending setup. */
+  through_hub: boolean;
 }
 
 export interface FormSettings {

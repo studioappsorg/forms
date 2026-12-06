@@ -96,6 +96,9 @@ export function SendingCard({ settings, onSaved }: { settings: Settings; onSaved
     <form class="card form-card" onSubmit={onSubmit}>
       <h2>Sending email</h2>
       <p class="hint">Forms emails you about new answers, and can send people a reply. If you use Campaign, the same account and details work here.</p>
+      {status.state === 'ready' && status.data.through_hub && (
+        <Notice tone="success">Emails go through StudioHub, with your business's sending setup there. Nothing to set up here.</Notice>
+      )}
       {status.state === 'ready' && !status.data.ready && (
         <Notice tone="error">{status.data.problems.join(' ')}</Notice>
       )}

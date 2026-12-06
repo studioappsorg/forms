@@ -404,6 +404,7 @@ def test_home_attention_and_activity(app: TestClient, behind: Settings) -> None:
     sent: list[tuple[str, dict[str, Any], dict[str, str]]] = []
 
     def hub(method: str, url: str, **kw: Any) -> esp.Response:
+        assert kw["check"] is False  # the hub's own address is on the Studio network
         sent.append((url, json.loads(kw["raw_json"]), kw["headers"]))
         return esp.Response(204, None)
 
@@ -588,3 +589,86 @@ def test_a_hosted_form_sends_its_answer_to_forms_not_the_hub(app: TestClient) ->
     )
     assert sent.status_code == 303, sent.text
     assert sent.headers["location"] == f"/forms/f/{form['slug']}/thanks"
+
+
+def test_calls_to_the_hub_skip_the_check_that_keeps_webhooks_off_the_studio_network(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Behind StudioHub, webhooks and integrations can't reach the Studio apps' own network, but
+    Forms' own calls to the hub (events, email) must: they used to be refused with "That's one of
+    the Studio apps' own addresses"."""
+    refused: list[str] = []
+
+    def guard(url: str) -> None:
+        refused.append(url)
+        raise ValueError("That's one of the Studio apps' own addresses")
+
+    class Reply:
+        status = 202
+
+        def __enter__(self) -> Reply:
+            return self
+
+        def __exit__(self, *_: Any) -> None:
+            return None
+
+        def read(self, _limit: int) -> bytes:
+            return b'{"id": "mail_1"}'
+
+    monkeypatch.setattr(esp, "DESTINATION_CHECK", guard)
+    monkeypatch.setattr(esp.urllib.request, "urlopen", lambda req, timeout: Reply())
+    with pytest.raises(esp.Unreachable):
+        esp.request("POST", "http://hub:8090/_hub/api/apps/forms/events", json_body={})
+    assert (
+        esp.request("POST", "http://hub:8090/_hub/api/apps/forms/events", json_body={}, check=False).status
+        == 202
+    )
+    assert refused == ["http://hub:8090/_hub/api/apps/forms/events"]
+
+
+def test_emails_go_through_the_hub_without_a_sending_setup_in_forms(
+    app: TestClient, behind: Settings
+) -> None:
+    """StudioHub design §5.3: behind the hub, form notifications are handed to the hub, which
+    sends them with the account's sending setup. Forms' own "from" address isn't needed."""
+    from studioapps.forms import emails, integrations, mailer
+
+    form = make_form(app)
+    answer(app, form["slug"])
+    sent: list[tuple[str, dict[str, Any]]] = []
+
+    def hub(method: str, url: str, **kw: Any) -> esp.Response:
+        assert method == "POST" and kw["check"] is False
+        assert kw["headers"]["Authorization"] == "Bearer shc_secret"
+        sent.append((url, kw["json_body"]))
+        return esp.Response(202, {"id": "mail_1", "status": "waiting"})
+
+    with account("acme"):
+        conn = connect(behind.database_path)
+        try:
+            submission = conn.execute("SELECT id FROM submissions").fetchone()["id"]
+            with pytest.raises(emails.CantSend):
+                emails.context(conn, submission)  # standalone, Forms needs its own sender
+            ctx = emails.context(conn, submission, own_sender=False)
+            assert ctx is not None
+            message = emails.notification(ctx, "owner@example.com", behind.public_url)
+            assert isinstance(message, mailer.Message)
+            outcome = integrations.mail_to_hub(message, behind, hub)
+            hub_down = integrations.mail_to_hub(
+                message, behind, lambda *a, **kw: (_ for _ in ()).throw(esp.NoAnswer("timed out"))
+            )
+            refused = integrations.mail_to_hub(
+                message, behind, lambda *a, **kw: esp.Response(422, {"title": "Bad"})
+            )
+        finally:
+            conn.close()
+    assert outcome.kind == "done" and hub_down.kind == "retry" and refused.kind == "failed"
+    url, body = sent[0]
+    assert url == "http://hub:8090/_hub/api/apps/forms/accounts/acme/mail"
+    assert body["to"] == "owner@example.com" and body["reply_to"] == "cara@example.com"
+    assert body["from_email"] == "" and "Open in Forms" in body["text"]
+
+
+def test_sending_email_says_it_goes_through_the_hub(app: TestClient) -> None:
+    got = app.get(f"{BASE}/sending", headers=person()).json()
+    assert got["through_hub"] is True and got["ready"] is True and got["problems"] == []

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.2 (2026-12-06)
+
+Behind StudioHub:
+
+- **Fixed: new answers never reached the hub** ("Couldn't reach StudioHub: That's one of the
+  Studio apps' own addresses"). The check that keeps webhooks and integrations off the Studio
+  apps' network also stopped Forms' own calls to the hub. Calls to the hub's address (set by the
+  hub, never by a person) now skip it. This had stopped the hub's activity feed, Home and
+  automations hearing about answers since 0.12.0.
+- **Emails go through the hub** (StudioHub design §5.3): notifications and auto-replies are handed
+  to StudioHub, which sends them with the account's sending setup, through Campaign's
+  Notifications when Campaign is there. Forms no longer needs its own email service or "from"
+  address behind the hub, and Settings → Sending email says so. If the hub can't be reached the
+  email waits and is tried again; it's never sent another way.
+- **Fixed:** with no "from" address set, emails were built with the address "None".
+
 ## 0.14.1 (2026-12-06)
 
 - **Fixed: answering a hosted form behind StudioHub gave "Method not allowed" (405).** The form

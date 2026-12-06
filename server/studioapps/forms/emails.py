@@ -126,8 +126,9 @@ class Context:
     business: Business
 
 
-def context(conn: sqlite3.Connection, submission_id: str) -> Context | None:
-    """Everything an email about this submission needs; None if it's been deleted."""
+def context(conn: sqlite3.Connection, submission_id: str, *, own_sender: bool = True) -> Context | None:
+    """Everything an email about this submission needs; None if it's been deleted. Behind
+    StudioHub (`own_sender=False`) the hub's sending setup supplies the from address."""
     submission = conn.execute("SELECT * FROM submissions WHERE id = ?", (submission_id,)).fetchone()
     if submission is None:
         return None
@@ -136,7 +137,7 @@ def context(conn: sqlite3.Connection, submission_id: str) -> Context | None:
     answers = json.loads(submission["answers"])
     sender = settings_repo.get_group(conn, "sender", Sender)
     business = settings_repo.get_group(conn, "business", Business)
-    if not sender.from_email:
+    if own_sender and not sender.from_email:
         raise CantSend("Add the address emails come from in Settings → Sending email.")
     values = {key: display(value) for key, value in answers.items()}
     values.update(
@@ -162,7 +163,7 @@ def notification(ctx: Context, to: str, base_url: str) -> Message:
     return Message(
         to=to,
         from_name=ctx.sender.from_name or "Forms",
-        from_email=str(ctx.sender.from_email),
+        from_email=str(ctx.sender.from_email or ""),
         reply_to=reply_to,
         subject=fill_line(settings.subject, ctx.values) or "New answer",
         html=layout(heading + table.html(), "Sent by Forms", ("Open in Forms", link)),
@@ -180,7 +181,7 @@ def autoreply(ctx: Context) -> Message:
     return Message(
         to=ctx.submission["email"],
         from_name=ctx.sender.from_name or ctx.business.name or "Forms",
-        from_email=str(ctx.sender.from_email),
+        from_email=str(ctx.sender.from_email or ""),
         reply_to=str(ctx.sender.reply_to or ""),
         subject=fill_line(settings.subject, ctx.values) or "Thanks",
         html=layout(body_html, ctx.business.name),
