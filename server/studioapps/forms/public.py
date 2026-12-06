@@ -117,21 +117,28 @@ def _challenge(conn: sqlite3.Connection, form: sqlite3.Row) -> tuple[str, str, C
 
 
 def _form_page(
-    conn: sqlite3.Connection, form: sqlite3.Row, definition: Definition, embed: bool = False, **extra: Any
+    conn: sqlite3.Connection,
+    form: sqlite3.Row,
+    definition: Definition,
+    embed: bool = False,
+    *,
+    base: str = "",
+    **extra: Any,
 ) -> render.Page:
-    """The page for showing a form: its action, the timing token and any challenge."""
+    """The page for showing a form: its action, the timing token and any challenge. `base` is
+    where Forms lives ("/forms" behind StudioHub), so the answer is sent to Forms, not the hub."""
     business = settings_repo.get_group(conn, "business", Business)
     kind, site_key, _ = _challenge(conn, form)
     slug = form["slug"]
     leave = embed and definition.success.kind == "redirect"  # a thank-you page elsewhere opens in the window
     return render.Page(
-        action=f"/f/{slug}?embed=1" if embed else f"/f/{slug}",
+        action=f"{base}/f/{slug}?embed=1" if embed else f"{base}/f/{slug}",
         embed=embed,
         target="_top" if leave else "",
         business=business.name,
         hidden={spam.TOKEN: spam.make_token(settings_repo.secret_key(conn), slug)},
         challenge=kind,
-        challenge_url=f"/f/{slug}/challenge",
+        challenge_url=f"{base}/f/{slug}/challenge",
         site_key=site_key,
         nonce=secrets.token_urlsafe(16),
         **extra,
@@ -160,7 +167,9 @@ def _show(settings: Settings, slug: str, query: dict[str, list[str]]) -> Respons
         if closed:
             return _message_page(conn, definition.title, closed, 200)
         with transaction(conn):  # the install's secret is created on first use
-            page = _form_page(conn, row, definition, embed, values=prefill(definition, query))
+            page = _form_page(
+                conn, row, definition, embed, base=settings.base_path, values=prefill(definition, query)
+            )
             count_view(conn, row["id"])
         return _html(render.page_html(definition, page), page=page)
     finally:
@@ -366,6 +375,7 @@ def _submit(settings: Settings, slug: str, incoming: Incoming, limiter: spam.Rat
                     row,
                     definition,
                     incoming.embed,
+                    base=settings.base_path,
                     values=incoming.sent,
                     errors=errors,
                     message=message,
@@ -403,7 +413,7 @@ def _submit(settings: Settings, slug: str, incoming: Incoming, limiter: spam.Rat
             else:
                 body["message_html"] = render.success_html(definition)
             return JSONResponse(body, status_code=201)
-        thanks = f"/f/{row['slug']}/thanks" + ("?embed=1" if incoming.embed else "")
+        thanks = f"{settings.base_path}/f/{row['slug']}/thanks" + ("?embed=1" if incoming.embed else "")
         target = success.redirect_url if success.kind == "redirect" else thanks
         return RedirectResponse(target, status_code=303)
     finally:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.1 (2026-12-06)
+
+- **Fixed: answering a hosted form behind StudioHub gave "Method not allowed" (405).** The form
+  sent its answer to `/f/<form>` at the hub's root instead of `/forms/f/<form>`; its spam check
+  and thank-you page had the same fault. They now use the address Forms lives at. On its own,
+  Forms was unaffected.
+
 ## 0.14.0 (2026-12-06)
 
 StudioHub automations (F6, contract 2):
