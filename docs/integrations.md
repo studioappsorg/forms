@@ -72,26 +72,49 @@ Each answer is sent to each of the form's webhook addresses (up to five) as JSON
 
 `POST <your address>`
 
+From 0.14 the body is the Studio Apps event (contract 2), the same one StudioHub receives and
+its automations use, so a receiver works the same with or without the hub:
+
 ```json
 {
-  "event": "submission.created",
-  "form": {"id": "frm_…", "name": "Quotes", "slug": "quotes", "title": "Quote request"},
-  "submission": {
-    "id": "sub_…",
-    "created_at": "2026-11-17T07:56:16.152Z",
-    "version": 3,
+  "id": "response-sub_…",
+  "type": "response.received",
+  "account": null,
+  "occurred_at": "2026-11-17T07:56:16.152Z",
+  "actor": {"type": "customer", "email": "ann@example.com", "name": "Ann Lee"},
+  "data": {
+    "response_id": "sub_…",
+    "form_id": "frm_…",
+    "form_name": "Quotes",
+    "form": {"id": "frm_…", "name": "Quotes", "title": "Quote request"},
+    "name": "Ann Lee",
+    "email": "ann@example.com",
+    "phone": "",
+    "contact": {"name": "Ann Lee", "email": "ann@example.com"},
     "answers": {"name": "Ann Lee", "email": "ann@example.com", "attachments": [{"id": "fil_…", "name": "plan.pdf", "size": 48213, "type": "application/pdf"}]},
     "questions": [{"key": "name", "label": "Your name", "type": "short_text"}],
-    "contact": {"name": "Ann Lee", "email": "ann@example.com"}
-  }
+    "consent": false,
+    "consents": [],
+    "created_at": "2026-11-17T07:56:16.152Z",
+    "from": "Ann Lee",
+    "submission_id": "sub_…"
+  },
+  "link": "/forms/frm_…/submissions?open=sub_…",
+  "event": "submission.created",
+  "form": {"id": "frm_…", "name": "Quotes", "slug": "quotes", "title": "Quote request"},
+  "submission": {"id": "sub_…", "created_at": "…", "version": 3, "answers": {…}, "questions": […], "contact": {…}}
 }
 ```
+
+`account` is the StudioHub account's name behind the hub, and `null` on its own. `event`,
+`form` and `submission` are the body before 0.14; they stay until 0.16, so move to `type`
+and `data`.
 
 Headers:
 
 | Header | |
 | --- | --- |
-| `X-Forms-Event` | `submission.created` (or `test`, from **Send a test**) |
+| `X-Forms-Event` | `response.received` (`submission.created` before 0.14; `test` from **Send a test**) |
 | `X-Forms-Delivery` | The delivery's ID; the same on every retry |
 | `X-Forms-Signature` | `t=<unix time>,v1=<hex HMAC-SHA256>` |
 
@@ -112,3 +135,16 @@ Reply with any `2xx` to accept. `408`, `425`, `429` and `5xx` (and no answer) ar
 other replies fail for good. Files aren't included: their IDs are, and they can be
 downloaded with an API key from
 `GET /api/v1/forms/{form_id}/submissions/{submission_id}/files/{file_id}`.
+
+## StudioHub automations
+
+Behind StudioHub, Forms tells the hub `response.received` for each answer (the body above) and
+offers one action to the hub's automations:
+
+| Action | Input | Gives back |
+| --- | --- | --- |
+| `response.get` | `{"response_id": "sub_…"}` | The answer, as in `data` above |
+
+The hub calls `POST /_studio/accounts/{account}/actions/response.get`, signed, with an
+`Idempotency-Key`. A repeat of a call that worked gets the same reply for 7 days. An answer that
+isn't there is `422`, so the hub stops rather than retrying.

@@ -385,7 +385,7 @@ def test_home_attention_and_activity(app: TestClient, behind: Settings) -> None:
 
     manifest = app.get("/_studio/manifest").json()
     assert manifest["contract"] == 2 and manifest["attention"] is True
-    assert manifest["events"][0]["type"] == "submission.created" and manifest["events"][0]["feed"] is True
+    assert manifest["events"][0]["type"] == "response.received" and manifest["events"][0]["feed"] is True
     form = make_form(app)
     answer(app, form["slug"])
     answer(app, form["slug"])
@@ -422,8 +422,12 @@ def test_home_attention_and_activity(app: TestClient, behind: Settings) -> None:
         url == "http://hub:8090/_hub/api/apps/forms/events"
         and headers["Authorization"] == "Bearer shc_secret"
     )
-    assert body["type"] == "submission.created" and body["account"] == "acme"
-    assert body["id"] == f"submission-{queued[0]['submission_id']}"
+    assert body["type"] == "response.received" and body["account"] == "acme"
+    assert body["id"] == f"response-{queued[0]['submission_id']}"
+    assert (
+        body["data"]["response_id"] == queued[0]["submission_id"]
+        and body["data"]["email"] == "cara@example.com"
+    )
     assert body["link"] == f"/forms/forms/{form['id']}/submissions?open={queued[0]['submission_id']}"
     assert body["data"]["form"]["id"] == form["id"] and body["data"]["from"]
 
@@ -524,3 +528,38 @@ def test_search_for_the_hubs_search_everywhere(app: TestClient, behind: Settings
     # The answers screen finds the same answer with the same words.
     listed = app.get(f"{BASE}/forms/{form['id']}/submissions", params={"q": "cara wedding"}, headers=person())
     assert [s["id"] for s in listed.json()["data"]] == [found[0]["link"].split("open=")[1]]
+
+
+def test_automations_get_an_answer(app: TestClient, behind: Settings) -> None:
+    """Contract 2 actions (StudioHub's automations): `response.get`, signed, once per key."""
+    manifest = app.get("/_studio/manifest").json()
+    [action] = manifest["actions"]
+    assert action["id"] == "response.get" and "email" in action["returns"]
+    assert manifest["events"][0]["example"]["consent"] is True
+    form = make_form(app)
+    answer(app, form["slug"])
+    with account("acme"):
+        conn = connect(behind.database_path)
+        response_id = conn.execute("SELECT id FROM submissions").fetchone()["id"]
+        conn.close()
+    url = "/_studio/accounts/acme/actions/response.get"
+    key = {"Idempotency-Key": "run_1:1"}
+
+    unsigned = app.post(url, json={"response_id": response_id}, headers=key)
+    assert unsigned.status_code == 401, unsigned.text
+    got = app.post(url, json={"response_id": response_id}, headers={**signed(), **key})
+    assert got.status_code == 200, got.text
+    data = got.json()
+    assert data["response_id"] == response_id and data["form_id"] == form["id"]
+    assert data["email"] == "cara@example.com" and data["answers"]["kind"] == "Wedding"
+    assert set(data) == set(action["returns"])
+    again = app.post(url, json={"response_id": response_id}, headers={**signed(), **key})
+    assert again.json() == data
+    reused = app.post(url, json={"response_id": "sub_other"}, headers={**signed(), **key})
+    assert reused.status_code == 422 and reused.json()["type"].endswith("idempotency-key-reused")
+    gone = app.post(url, json={"response_id": "sub_nope"}, headers={**signed(), "Idempotency-Key": "run_1:2"})
+    assert gone.status_code == 422 and gone.json()["title"] == "No answer sub_nope"
+    no_key = app.post(url, json={"response_id": response_id}, headers=signed())
+    assert no_key.status_code == 422
+    unknown = app.post("/_studio/accounts/acme/actions/form.delete", json={}, headers={**signed(), **key})
+    assert unknown.status_code == 404

@@ -169,6 +169,12 @@ def test_webhooks(client: TestClient, owner: Browser, settings: Settings) -> Non
     body = json.loads(raw)
     assert body["event"] == "submission.created" and body["submission"]["id"] == sid
     assert body["submission"]["answers"]["email"] == "ann@example.com"
+    # The contract 2 event, the same one StudioHub gets (design §6.8).
+    assert body["type"] == "response.received" and body["id"] == f"response-{sid}"
+    assert body["account"] is None and body["data"]["response_id"] == sid
+    assert (
+        body["data"]["email"] == "ann@example.com" and good["headers"]["X-Forms-Event"] == "response.received"
+    )
     stamp, _, digest = good["headers"]["X-Forms-Signature"].partition(",v1=")
     expected = hmac.new(secret.encode(), f"{stamp[2:]}.".encode() + raw, hashlib.sha256).hexdigest()
     assert digest == expected

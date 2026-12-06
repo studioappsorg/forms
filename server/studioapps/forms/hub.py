@@ -56,6 +56,7 @@ from .config import ACCOUNT_NAME, APP_FOLDER, CURRENT_ACCOUNT, Settings, account
 from .db import connect, migrate, now, transaction
 from .errors import ProblemError
 from .ids import new_id
+from .integrations import EXAMPLE
 from .repositories import settings as stored
 
 log = logging.getLogger("forms")
@@ -95,7 +96,28 @@ MANIFEST: dict[str, Any] = {
     "attention": True,
     "search": True,
     "events": [
+        {
+            "type": "response.received",
+            "summary": "New answer to {form.title} from {from}",
+            "feed": True,
+            "example": EXAMPLE,
+        },
+        # Sent before 0.14; still declared so the hub's activity keeps showing those.
         {"type": "submission.created", "summary": "New answer to {form.title} from {from}", "feed": True},
+    ],
+    # Contract 2: what StudioHub's automations can ask Forms to do (design §6).
+    "actions": [
+        {
+            "id": "response.get",
+            "name": "Get an answer",
+            "input": {
+                "type": "object",
+                "required": ["response_id"],
+                "additionalProperties": False,
+                "properties": {"response_id": {"type": "string", "minLength": 1, "maxLength": 60}},
+            },
+            "returns": sorted(EXAMPLE),
+        }
     ],
 }
 
@@ -573,6 +595,28 @@ class Revoke(BaseModel):
     user_id: str = ""
 
 
+# ---------------------------------------------------------------------------
+# Automations' actions (contract 2)
+
+
+def _response_get(conn: sqlite3.Connection, given: dict[str, Any]) -> dict[str, Any]:
+    from . import hubactions
+    from .integrations import response_data
+
+    response_id = str(given.get("response_id", "")).strip()
+    if not response_id:
+        raise ProblemError(422, "bad-input", "response_id is needed", None)
+    data = response_data(conn, response_id)
+    if data is None:
+        raise hubactions.missing("answer", response_id)
+    return data
+
+
+ACTIONS: dict[str, Callable[[sqlite3.Connection, dict[str, Any]], dict[str, Any]]] = {
+    "response.get": _response_get,
+}
+
+
 def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
     """/_studio/...: called by the hub on the internal network, never through the gateway."""
     router = APIRouter(prefix="/_studio", include_in_schema=False)
@@ -725,6 +769,27 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
                 for r in rows
             ]
         }
+
+    @router.post("/accounts/{name}/actions/{action}")
+    def do_action(
+        name: str,
+        action: str,
+        body: dict[str, Any],
+        idempotency_key: Annotated[str, Header()] = "",
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008
+    ) -> dict[str, Any]:
+        """An automation step (design §6.2). Once per Idempotency-Key; see hubactions.py."""
+        from . import hubactions
+
+        do = ACTIONS.get(action)
+        if do is None:
+            raise ProblemError(404, "no-action", f"Forms has no action {action!r}", None)
+        conn = _open(settings, name)
+        try:
+            with account(name):
+                return hubactions.perform(conn, idempotency_key, action, body, do, claims)
+        finally:
+            conn.close()
 
     @router.get("/accounts/{name}/local-users", dependencies=signed)
     def local_users(name: str) -> dict[str, Any]:
