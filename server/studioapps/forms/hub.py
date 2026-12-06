@@ -93,6 +93,7 @@ MANIFEST: dict[str, Any] = {
         {"id": "forms", "label": "Forms", "format": "number", "link": f"/{SLUG}/forms"},
     ],
     "attention": True,
+    "search": True,
     "events": [
         {"type": "submission.created", "summary": "New answer to {form.title} from {from}", "feed": True},
     ],
@@ -689,6 +690,17 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         finally:
             conn.close()
         return {"stats": {"answers_week": answers, "unread": unread, "forms": forms}}
+
+    @router.get("/accounts/{name}/search", dependencies=signed)
+    def search(name: str, q: str = "", user: str = "", limit: int = 8) -> dict[str, Any]:
+        """StudioHub's search everywhere: forms and answers (not spam)."""
+        from . import search as finding
+
+        conn = _open(settings, name)
+        try:
+            return {"results": finding.find(conn, q[:100], max(1, min(limit, 20)))}
+        finally:
+            conn.close()
 
     @router.get("/accounts/{name}/attention", dependencies=signed)
     def attention(name: str, user: str = "") -> dict[str, Any]:

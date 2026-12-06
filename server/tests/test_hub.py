@@ -500,3 +500,27 @@ def test_on_its_own_nothing_changes(tmp_path: Path) -> None:
     migrate(settings)
     assert settings.database_path == tmp_path / "data" / "forms.db"
     assert settings.public_url == "http://localhost:8080"
+
+
+def test_search_for_the_hubs_search_everywhere(app: TestClient, behind: Settings) -> None:
+    """Contract 2 search (StudioHub design §7.4): forms by name, answers by any word in them,
+    with the same word match as the answers screen."""
+    form = make_form(app)
+    answer(app, form["slug"])
+    path = "/_studio/accounts/acme/search?user=usr_ada&q="
+    assert app.get(path + "cara").status_code == 401
+    found = app.get(path + "cara wedding", headers=signed()).json()["results"]
+    assert len(found) == 1 and found[0]["type"] == "answer" and found[0]["title"] == "Cara"
+    assert found[0]["subtitle"].startswith(f"{form['name']} · cara@example.com · 20")
+    assert found[0]["link"].startswith(f"/forms/{form['id']}/submissions?open=sub_")
+    forms = app.get(path + form["name"].lower(), headers=signed()).json()["results"]
+    assert forms[0] == {
+        "type": "form",
+        "title": form["name"],
+        "subtitle": "Open · Quote request · 1 answer",
+        "link": f"/forms/{form['id']}/submissions",
+    }
+    assert app.get(path + "cara%20nothere", headers=signed()).json() == {"results": []}
+    # The answers screen finds the same answer with the same words.
+    listed = app.get(f"{BASE}/forms/{form['id']}/submissions", params={"q": "cara wedding"}, headers=person())
+    assert [s["id"] for s in listed.json()["data"]] == [found[0]["link"].split("open=")[1]]

@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import Field
 
-from .. import jobs, uploads
+from .. import jobs, search, uploads
 from ..db import now, transaction
 from ..definition import Definition
 from ..deps import Db, Paging, ReadKey, WriteKey
@@ -88,7 +88,7 @@ class Filters:
         if self.q:
             for word in self.q.lower().split()[:10]:
                 sql += " AND search LIKE ? ESCAPE '\\'"
-                args.append("%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+                args.append(search.like(word))  # the same match as StudioHub's search everywhere
         zone = local_zone(conn)
         if self.sent_from:
             sql += " AND created_at >= ?"
