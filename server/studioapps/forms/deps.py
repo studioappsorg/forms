@@ -171,18 +171,40 @@ def run_write(
 
 class Page:
     """Cursor pagination over ID order. IDs are time-sortable, so pages are
-    stable while new rows are being added."""
+    stable while new rows are being added.
+
+    Or, with `offset`, a screen's numbered pages, with how many there are altogether (`total`)."""
 
     def __init__(
         self,
         cursor: Annotated[str | None, Query(description="`next_cursor` from the previous page")] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        offset: Annotated[
+            int | None, Query(ge=0, description="Instead of a cursor: skip this many, and get `total` too")
+        ] = None,
     ) -> None:
         self.after = decode_cursor(cursor) if cursor else None
         self.limit = limit
+        self.offset = offset
+        self.total: int | None = None
+
+    def fetch(
+        self, conn: sqlite3.Connection, columns: str, table: str, where: str, args: list[Any], key: str = "id"
+    ) -> list[sqlite3.Row]:
+        """This page's rows, newest first."""
+        if self.offset is not None:
+            self.total = int(conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}", args).fetchone()[0])
+            sql = f"SELECT {columns} FROM {table} WHERE {where} ORDER BY {key} DESC LIMIT ? OFFSET ?"
+            return conn.execute(sql, (*args, self.limit, self.offset)).fetchall()
+        if self.after:
+            where, args = f"{where} AND {key} < ?", [*args, self.after]
+        sql = f"SELECT {columns} FROM {table} WHERE {where} ORDER BY {key} DESC LIMIT ?"
+        return conn.execute(sql, (*args, self.limit + 1)).fetchall()
 
     def result(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
-        """Build the response from up to limit + 1 fetched rows."""
+        """Build the response from the rows `fetch` gave (up to limit + 1 of them)."""
+        if self.total is not None:
+            return {"data": rows, "next_cursor": None, "total": self.total}
         has_more = len(rows) > self.limit
         data = rows[: self.limit]
         return {"data": data, "next_cursor": encode_cursor(data[-1]["id"]) if has_more and data else None}

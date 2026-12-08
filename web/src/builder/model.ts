@@ -6,26 +6,26 @@ export interface FieldTypeInfo {
   type: FieldType;
   label: string;
   icon: string;
-  group: 'Questions' | 'Choices' | 'Layout';
+  group: 'Questions' | 'Choices' | 'Words and layout';
 }
 
 export const FIELD_TYPES: FieldTypeInfo[] = [
-  { type: 'short_text', label: 'Short text', icon: 'Aa', group: 'Questions' },
-  { type: 'long_text', label: 'Long text', icon: '¶', group: 'Questions' },
+  { type: 'short_text', label: 'Short answer', icon: 'Aa', group: 'Questions' },
+  { type: 'long_text', label: 'Long answer', icon: '¶', group: 'Questions' },
   { type: 'email', label: 'Email', icon: '@', group: 'Questions' },
   { type: 'phone', label: 'Phone', icon: '☎', group: 'Questions' },
   { type: 'number', label: 'Number', icon: '#', group: 'Questions' },
   { type: 'date', label: 'Date', icon: '▦', group: 'Questions' },
-  { type: 'file', label: 'File upload', icon: '⇪', group: 'Questions' },
-  { type: 'single_choice', label: 'Single choice', icon: '◉', group: 'Choices' },
-  { type: 'multiple_choice', label: 'Multiple choice', icon: '☑', group: 'Choices' },
+  { type: 'file', label: 'Attach a file', icon: '⇪', group: 'Questions' },
+  { type: 'single_choice', label: 'Choose one', icon: '◉', group: 'Choices' },
+  { type: 'multiple_choice', label: 'Choose any', icon: '☑', group: 'Choices' },
   { type: 'yes_no', label: 'Yes / no', icon: '⇄', group: 'Choices' },
-  { type: 'consent', label: 'Consent', icon: '✓', group: 'Choices' },
-  { type: 'hidden', label: 'Hidden', icon: '◌', group: 'Layout' },
-  { type: 'heading', label: 'Heading', icon: 'H', group: 'Layout' },
-  { type: 'paragraph', label: 'Text', icon: '≡', group: 'Layout' },
-  { type: 'divider', label: 'Divider', icon: '—', group: 'Layout' },
-  { type: 'page_break', label: 'New step', icon: '⤓', group: 'Layout' },
+  { type: 'consent', label: 'Tick to agree', icon: '✓', group: 'Choices' },
+  { type: 'hidden', label: 'Hidden answer', icon: '◌', group: 'Words and layout' },
+  { type: 'heading', label: 'Heading', icon: 'H', group: 'Words and layout' },
+  { type: 'paragraph', label: 'Words', icon: '≡', group: 'Words and layout' },
+  { type: 'divider', label: 'Line', icon: '—', group: 'Words and layout' },
+  { type: 'page_break', label: 'New step', icon: '⤓', group: 'Words and layout' },
 ];
 
 export const typeInfo = (type: FieldType): FieldTypeInfo => FIELD_TYPES.find((t) => t.type === type) ?? FIELD_TYPES[0]!;

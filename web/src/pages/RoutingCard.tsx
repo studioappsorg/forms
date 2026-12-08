@@ -15,6 +15,7 @@ export function RoutingCard({ form, settings, onSaved }: { form: Form; settings:
   const [lists, setLists] = useState<MailList[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [part, setPart] = useState<'campaign' | 'ledger' | 'webhooks'>('campaign');
   const consentFields = form.definition.fields.filter((f) => f.type === 'consent');
   const hasEmail = form.definition.fields.some((f) => f.contact === 'email');
   const mailConnected = install.state === 'ready' && install.data.campaign.api_key_set && Boolean(install.data.campaign.url);
@@ -37,13 +38,18 @@ export function RoutingCard({ form, settings, onSaved }: { form: Form; settings:
   return (
     <form class="card form-card" onSubmit={onSubmit}>
       <h2>Pass answers on</h2>
+      <div class="segmented" role="group" aria-label="Where to">
+        {([['campaign', 'Campaign'], ['ledger', 'Ledger'], ['webhooks', 'Anything else']] as const).map(([key, name]) => (
+          <button key={key} type="button" class={part === key ? 'is-active' : ''} aria-pressed={part === key} onClick={() => setPart(key)}>{name}</button>
+        ))}
+      </div>
       {error && <Notice tone="error">{error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
-      {install.state === 'ready' && !mailConnected && !ledgerConnected && (
-        <p class="hint">Connect Campaign or Ledger in <Link href="/settings">Settings → Studio Apps</Link> to use them here.</p>
+      {install.state === 'ready' && ((part === 'campaign' && !mailConnected) || (part === 'ledger' && !ledgerConnected)) && (
+        <p class="hint">To use this, first connect {part === 'campaign' ? 'Campaign' : 'Ledger'} in <Link href="/settings/apps">Settings, Studio Apps</Link>.</p>
       )}
 
-      <div class="inset">
+      <div class="inset" hidden={part !== 'campaign'}>
         <Checkbox label="Add people to a Campaign list" checked={mail.enabled} disabled={!mailConnected}
                   onChecked={(enabled) => setMail({ ...mail, enabled })}
                   hint="Only when they tick the consent box below, and only with an email address." />
@@ -58,7 +64,7 @@ export function RoutingCard({ form, settings, onSaved }: { form: Form; settings:
                       onValue={(consent_field) => setMail({ ...mail, consent_field })}
                       options={[['', 'Choose…'], ...consentFields.map((f): [string, string] => [f.key, f.text || f.label || f.key])]} />
             ) : (
-              <Notice tone="error">Add a Consent field (e.g. “Send me the occasional newsletter”) to the form first.</Notice>
+              <Notice tone="error">Add a Tick to agree question (e.g. “Send me the occasional newsletter”) to the form first.</Notice>
             )}
             {!hasEmail && <Notice tone="error">Mark an Email field as the contact's email address in the builder.</Notice>}
             {lists?.find((l) => l.id === mail.list_id)?.double_opt_in && (
@@ -68,7 +74,7 @@ export function RoutingCard({ form, settings, onSaved }: { form: Form; settings:
         )}
       </div>
 
-      <div class="inset">
+      <div class="inset" hidden={part !== 'ledger'}>
         <Checkbox label="Create a task in Ledger" checked={ledger.enabled} disabled={!ledgerConnected}
                   onChecked={(enabled) => setLedger({ ...ledger, enabled })}
                   hint="With their details and answers, and a link back to the answer." />
@@ -77,9 +83,8 @@ export function RoutingCard({ form, settings, onSaved }: { form: Form; settings:
                  hint="{{name}} is their name; any field's key works too, like {{service}}." />
         )}
       </div>
-      <div class="actions"><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
-
-      <Webhooks formId={form.id} hooks={r.webhooks} onChanged={onSaved} />
+      {part !== 'webhooks' && <div class="actions"><Button type="submit" variant="primary" busy={busy}>Save</Button></div>}
+      {part === 'webhooks' && <Webhooks formId={form.id} hooks={r.webhooks} onChanged={onSaved} />}
     </form>
   );
 }

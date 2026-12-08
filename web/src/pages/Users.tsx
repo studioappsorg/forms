@@ -1,7 +1,9 @@
 /** People who can log in. Owners manage logins and API keys; members do everything else. */
 
+import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api, type Role, type User } from '../api';
+import { ask, FormBox } from '../box';
 import { HUB } from '../router';
 import { useSession } from '../session';
 import { Button, describe, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
@@ -25,8 +27,8 @@ export function Users() {
       setError(describe(e));
     }
   };
-  const remove = (user: User) => {
-    if (!confirm(`Remove ${user.name || user.email}? They'll be logged out and can't log in again.`)) return;
+  const remove = async (user: User) => {
+    if (!(await ask(`Remove ${user.name || user.email}?`, 'Remove', "They'll be logged out and can't log in again."))) return;
     void act(() => api(`/users/${user.id}`, 'DELETE'));
   };
 
@@ -35,7 +37,7 @@ export function Users() {
       <PageHeader
         title="Users"
         intro="People who can log in to Forms. Owners also manage logins and API keys."
-        actions={isOwner && !adding && <Button variant="primary" onClick={() => setAdding(true)}>Add a person</Button>}
+        actions={isOwner && <Button variant="primary" onClick={() => setAdding(true)}>Add a person</Button>}
       />
       {HUB && (
         <Notice tone="info">
@@ -47,6 +49,7 @@ export function Users() {
       <Loading result={users}>
         {() =>
           users.state === 'ready' && (
+            <Pages items={users.data.data} row={50}>{(shown) => (
             <table class="table">
               <thead>
                 <tr>
@@ -58,7 +61,7 @@ export function Users() {
                 </tr>
               </thead>
               <tbody>
-                {users.data.data.map((user) => (
+                {shown.map((user) => (
                   <tr key={user.id}>
                     <td>{user.name || '—'}</td>
                     <td>{user.email}</td>
@@ -77,13 +80,14 @@ export function Users() {
                       {user.id === session.user.id ? (
                         <span class="muted small">You</span>
                       ) : isOwner ? (
-                        <Button variant="danger" onClick={() => remove(user)}>Remove</Button>
+                        <Button variant="danger" onClick={() => void remove(user)}>Remove</Button>
                       ) : null}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            )}</Pages>
           )
         }
       </Loading>
@@ -101,9 +105,7 @@ function AddUser({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
     onDone();
   });
   return (
-    <form class="card form-card" onSubmit={onSubmit}>
-      <h2>Add a person</h2>
-      {error && <Notice tone="error">{error}</Notice>}
+    <FormBox title="Add a person" action="Add" busy={busy} error={error} onSubmit={onSubmit} onClose={onCancel}>
       <div class="form-grid">
         <Field label="Name" value={name} onValue={setName} required />
         <Field label="Email" type="email" value={email} onValue={setEmail} required />
@@ -120,10 +122,6 @@ function AddUser({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
         />
         <Select label="Role" value={role} onValue={(v) => setRole(v as Role)} options={ROLES} />
       </div>
-      <div class="actions">
-        <Button type="submit" variant="primary" busy={busy}>Add</Button>
-        <Button onClick={onCancel}>Cancel</Button>
-      </div>
-    </form>
+    </FormBox>
   );
 }

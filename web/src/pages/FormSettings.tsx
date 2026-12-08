@@ -1,10 +1,11 @@
 /** One form's settings: who's told about new answers, and the reply people get. */
 
+import { Tabs } from '@studioapps/ui';
 import { useRef, useState } from 'preact/hooks';
 import { api, type Form, type FormSettings, type SendingStatus, type Settings } from '../api';
-import { Link } from '../router';
-import { Button, Checkbox, Field, Loading, Notice, PageHeader, TextArea, useLoad, useSubmit } from '../ui';
-import { FormPage } from './FormPage';
+import { ask } from '../box';
+import { Link, navigate } from '../router';
+import { Button, Checkbox, count, describe, Field, Loading, Notice, TextArea, useLoad, useSubmit } from '../ui';
 import { RoutingCard } from './RoutingCard';
 
 const MERGE_FIELDS: Array<[string, string]> = [
@@ -15,39 +16,69 @@ const MERGE_FIELDS: Array<[string, string]> = [
   ['{{answers}}', 'All their answers'],
 ];
 
-export function FormSettingsPage({ formId }: { formId: string }) {
-  return (
-    <FormPage formId={formId} tab="settings">
-      {(form) => <SettingsBody form={form} />}
-    </FormPage>
-  );
-}
-
-function SettingsBody({ form }: { form: Form }) {
+export function FormSettingsPage({ form, path }: { form: Form; path: string }) {
   const [settings, reload] = useLoad(() => api<FormSettings>(`/forms/${form.id}/settings`), [form.id]);
   const [sending] = useLoad(() => api<SendingStatus>('/sending'));
   const emailField = form.definition.fields.find((f) => f.contact === 'email');
+  if (settings.state !== 'ready') return <Loading result={settings}>{() => null}</Loading>;
+  const base = `/forms/${form.id}/settings`;
+  const props = { formId: form.id, settings: settings.data, onSaved: reload };
   return (
     <>
-      <PageHeader title="Settings" intro="Changes here apply to the next answer straight away. There's nothing to publish." />
       {sending.state === 'ready' && !sending.data.ready && (
         <Notice tone="error">
-          Forms can't send email yet. {sending.data.problems.join(' ')} <Link href="/settings">Go to Settings</Link>
+          Forms can't send email yet. {sending.data.problems.join(' ')} <Link href="/settings/email">Set up email</Link>
         </Notice>
       )}
-      <Loading result={settings}>
-        {() => settings.state === 'ready' && (
-          <div class="settings">
-            <NotificationsCard formId={form.id} settings={settings.data} onSaved={reload} />
-            <AutoReplyCard formId={form.id} settings={settings.data} onSaved={reload} fields={form.definition.fields.map((f) => f.key)}
-                           emailField={emailField?.label ?? null} />
-            <RoutingCard form={form} settings={settings.data} onSaved={reload} />
-            <LimitsCard formId={form.id} settings={settings.data} onSaved={reload} />
-            <SpamCard formId={form.id} settings={settings.data} onSaved={reload} />
-            <RetentionCard formId={form.id} settings={settings.data} onSaved={reload} />
-          </div>
-        )}
-      </Loading>
+      <Tabs label="This form's settings" address={path} tabs={[
+        [base, 'Email me', () => <NotificationsCard {...props} />],
+        [`${base}/reply`, 'Reply to them', () => (
+          <AutoReplyCard {...props} fields={form.definition.fields.map((f) => f.key)} emailField={emailField?.label ?? null} />
+        )],
+        [`${base}/pass-on`, 'Pass answers on', () => <RoutingCard form={form} settings={settings.data} onSaved={reload} />],
+        [`${base}/closing`, 'Closing', () => <LimitsCard {...props} />],
+        [`${base}/spam`, 'Spam', () => <SpamCard {...props} />],
+        [`${base}/keeping`, 'Keeping answers', () => <RetentionCard {...props} />],
+        [`${base}/copy`, 'Copy or delete', () => <CopyCard form={form} />],
+      ]} />
+    </>
+  );
+}
+
+/** Making another like it, or getting rid of it. */
+function CopyCard({ form }: { form: Form }) {
+  const [busy, setBusy] = useState<'copy' | 'delete' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (which: 'copy' | 'delete', action: () => Promise<string>) => {
+    setBusy(which);
+    setError(null);
+    try {
+      navigate(await action());
+    } catch (e) {
+      setError(describe(e));
+      setBusy(null);
+    }
+  };
+  const remove = async () => {
+    const n = form.submissions ?? 0;
+    if (!(await ask(`Delete “${form.name}”?`, 'Delete it', `The form${n ? ` and ${count(n, 'answer')}` : ''} will be gone for good, and its link will stop working.`))) return;
+    void run('delete', async () => { await api(`/forms/${form.id}`, 'DELETE'); return '/forms'; });
+  };
+  return (
+    <>
+      {error && <Notice tone="error">{error}</Notice>}
+      <section class="card form-card">
+        <h2>Copy this form</h2>
+        <p class="hint">Makes another with the same questions and look. Its answers aren't copied.</p>
+        <div class="actions">
+          <Button busy={busy === 'copy'} onClick={() => void run('copy', async () => `/forms/${(await api<Form>(`/forms/${form.id}/duplicate`, 'POST')).id}`)}>Make a copy</Button>
+        </div>
+      </section>
+      <section class="card form-card">
+        <h2>Delete this form</h2>
+        <p class="hint">Deletes the form and everything people sent with it. To only stop new answers, close it under Share.</p>
+        <div class="actions"><Button variant="danger" busy={busy === 'delete'} onClick={() => void remove()}>Delete this form</Button></div>
+      </section>
     </>
   );
 }
@@ -78,7 +109,7 @@ function NotificationsCard({ formId, settings, onSaved }: { formId: string; sett
                 hint="Replying to the email replies to the person who sent the form." />
       {enabled && (
         <>
-          <TextArea label="Send to" value={to} onValue={setTo} rows={3} hint="One address per line, up to 10." />
+          <TextArea label="Send to" value={to} onValue={setTo} rows={2} hint="One address per line, up to 10." />
           <Field label="Subject" value={subject} onValue={setSubject} hint="{{form}} is the form's title; {{name}} is theirs." />
           {!to.trim() && <Notice tone="error">Add at least one address, or no one will be told.</Notice>}
         </>
@@ -130,7 +161,7 @@ function AutoReplyCard({ formId, settings, onSaved, fields, emailField }: {
         <>
           <Field label="Subject" value={subject} onValue={setSubject} />
           <div ref={bodyRef}>
-            <TextArea label="Message" value={body} onValue={setBody} rows={8}
+            <TextArea label="Message" value={body} onValue={setBody} rows={5}
                       hint="Markdown: **bold**, *italic*, [link](https://…). Whatever they typed is shown exactly as typed." />
           </div>
           <div class="merge-fields">

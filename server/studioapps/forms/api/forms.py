@@ -111,19 +111,16 @@ def list_forms(
     q: Annotated[str | None, Query(max_length=200, description="Search names and titles")] = None,
 ) -> dict[str, Any]:
     """Newest first."""
-    sql, args = f"SELECT f.*, {COUNTS} FROM forms f WHERE 1 = 1", []
-    if page.after:
-        sql += " AND f.id < ?"
-        args.append(page.after)
+    where = "1 = 1"
+    args: list[Any] = []
     if status:
-        sql += " AND f.status = ?"
+        where += " AND f.status = ?"
         args.append(status)
     if q:
-        sql += " AND (f.name LIKE ? ESCAPE '\\' OR json_extract(f.draft, '$.title') LIKE ? ESCAPE '\\')"
+        where += " AND (f.name LIKE ? ESCAPE '\\' OR json_extract(f.draft, '$.title') LIKE ? ESCAPE '\\')"
         like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         args += [like, like]
-    sql += " ORDER BY f.id DESC LIMIT ?"
-    rows = conn.execute(sql, (*args, page.limit + 1)).fetchall()
+    rows = page.fetch(conn, f"f.*, {COUNTS}", "forms f", where, args, "f.id")
     return page.result([forms.summary(r) for r in rows])
 
 

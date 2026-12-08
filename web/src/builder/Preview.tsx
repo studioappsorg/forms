@@ -7,6 +7,7 @@
  * and the canvas around it scrolls.
  */
 
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, type FormDefinition } from '../api';
 import { describe } from '../ui';
@@ -26,9 +27,13 @@ interface Props {
   device: 'desktop' | 'mobile';
   selected: string | null;
   onSelect: (key: string) => void;
+  /** The title, the words under it or the send button was clicked. */
+  onForm: () => void;
+  /** Buttons shown beside the selected question. */
+  tools?: ComponentChildren;
 }
 
-export function Preview({ formId, definition, device, selected, onSelect }: Props) {
+export function Preview({ formId, definition, device, selected, onSelect, onForm, tools }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +41,11 @@ export function Preview({ formId, definition, device, selected, onSelect }: Prop
   const resize = useRef<ResizeObserver | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onFormRef = useRef(onForm);
+  onFormRef.current = onForm;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const [spot, setSpot] = useState<{ top: number; right: number } | null>(null);
 
   // Re-render shortly after the last change.
   useEffect(() => {
@@ -64,7 +74,8 @@ export function Preview({ formId, definition, device, selected, onSelect }: Prop
     const measure = () => {
       const el = frame.current;
       const borders = el ? el.offsetHeight - el.clientHeight : 0;
-      setHeight(Math.ceil(doc.documentElement.scrollHeight) + borders);
+      setHeight(Math.ceil(contentHeight(doc)) + borders);
+      if (el) setSpot(spotOf(el, selectedRef.current));
     };
     measure();
     resize.current?.disconnect();
@@ -77,6 +88,7 @@ export function Preview({ formId, definition, device, selected, onSelect }: Prop
       const field = target?.closest('[data-key]');
       const key = field?.getAttribute('data-key');
       if (key) onSelectRef.current(key);
+      else onFormRef.current();
     });
     doc.addEventListener('submit', (event) => event.preventDefault());
   };
@@ -86,7 +98,17 @@ export function Preview({ formId, definition, device, selected, onSelect }: Prop
   useEffect(() => {
     const doc = frame.current?.contentDocument;
     if (doc) paintSelection(doc, selected);
+    if (frame.current) setSpot(spotOf(frame.current, selected));
   }, [selected, html]);
+
+  // The canvas can change width without the form changing height.
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => setSpot(spotOf(el, selectedRef.current)));
+    watch.observe(el.parentElement!);
+    return () => watch.disconnect();
+  }, [html === null, device]);
 
   useEffect(() => {
     if (selected && frame.current) reveal(frame.current, selected);
@@ -108,8 +130,23 @@ export function Preview({ formId, definition, device, selected, onSelect }: Prop
           onLoad={onLoad}
         />
       )}
+      {tools && spot && <div class="block-tools" style={{ top: `${spot.top}px`, left: `${spot.right}px` }}>{tools}</div>}
     </div>
   );
+}
+
+/** The form's height: the bottom of its content, which (unlike the page's scroll height) shrinks
+ * again when the form gets shorter. */
+function contentHeight(doc: Document): number {
+  return Math.max(0, ...[...doc.body.children].map((el) => el.getBoundingClientRect().bottom));
+}
+
+/** The selected question's top right corner, measured from the preview's top left. */
+function spotOf(frame: HTMLIFrameElement, selected: string | null): { top: number; right: number } | null {
+  const el = selected ? frame.contentDocument?.querySelector(`[data-key="${CSS.escape(selected)}"]`) : null;
+  const box = el?.getBoundingClientRect();
+  if (!box?.width) return null;
+  return { top: frame.offsetTop + frame.clientTop + box.top - 6, right: frame.offsetLeft + frame.clientLeft + box.right + 4 };
 }
 
 function paintSelection(doc: Document, selected: string | null): void {
