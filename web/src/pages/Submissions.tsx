@@ -3,34 +3,23 @@
  * Opening a new answer marks it read. Filters apply to the CSV export too.
  */
 
+import { Modal, ServerPages } from '@studioapps/ui';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   answerText, api, apiUrl, type Form, type InboxView, type Submission, type SubmissionDetail, type SubmissionPage,
   type SubmissionStatus,
 } from '../api';
-import { Button, describe, formatDate, Notice, useDebounced } from '../ui';
-import { FormPage } from './FormPage';
-import { StatsStrip } from './Stats';
+import { ask, FormBox } from '../box';
+import { PartTabs } from '../parts';
+import { sidesChanged } from '../sides';
+import { Button, count, describe, Field, formatDate, Notice, useDebounced, useSubmit } from '../ui';
 
 const VIEWS: Array<[InboxView, string]> = [
   ['inbox', 'All'], ['new', 'New'], ['starred', 'Starred'], ['done', 'Done'], ['spam', 'Spam'],
 ];
 const STATUS_LABELS: Record<SubmissionStatus, string> = { new: 'New', read: 'Read', done: 'Done', spam: 'Spam' };
 
-export function Submissions({ formId }: { formId: string }) {
-  return (
-    <FormPage formId={formId} tab="submissions" wide>
-      {(form) => (
-        <>
-          {form.published_version !== null && <StatsStrip formId={form.id} />}
-          <Inbox form={form} />
-        </>
-      )}
-    </FormPage>
-  );
-}
-
-function Inbox({ form }: { form: Form }) {
+export function Inbox({ form }: { form: Form }) {
   const [view, setView] = useState<InboxView>('inbox');
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
@@ -46,50 +35,32 @@ function Inbox({ form }: { form: Form }) {
 
   const [items, setItems] = useState<Submission[]>([]);
   const [counts, setCounts] = useState<SubmissionPage['counts'] | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const [box, setBox] = useState<'dates' | 'old' | null>(null);
+  const [again, setAgain] = useState(0);
   // A link from a notification email opens that answer: /forms/…/submissions?open=sub_…
   const linked = useRef(new URLSearchParams(location.search).get('open'));
   const [selected, setSelected] = useState<string | null>(linked.current);
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const reload = () => setVersion((v) => v + 1);
+  const reload = () => setAgain((n) => n + 1);
   const base = `/forms/${form.id}/submissions`;
 
-  useEffect(() => {
-    let current = true;
-    setState('loading');
-    api<SubmissionPage>(`${base}?${query}&limit=50`)
-      .then((page) => {
-        if (!current) return;
-        setItems(page.data);
-        setCounts(page.counts);
-        setCursor(page.next_cursor);
-        setState('ready');
-        setChecked(new Set());
-        // Keep the selection if it's still listed (or came from a link); else the newest.
-        setSelected((s) => (s && (s === linked.current || page.data.some((i) => i.id === s)) ? s : page.data[0]?.id ?? null));
-        linked.current = null;
-      })
-      .catch((e: unknown) => {
-        if (!current) return;
-        setError(describe(e));
-        setState('error');
-      });
-    return () => {
-      current = false;
-    };
-  }, [query, version]);
-
-  const more = () => {
-    if (!cursor) return;
-    api<SubmissionPage>(`${base}?${query}&limit=50&cursor=${encodeURIComponent(cursor)}`)
-      .then((page) => {
-        setItems((prev) => [...prev, ...page.data]);
-        setCursor(page.next_cursor);
-      })
-      .catch((e: unknown) => setError(describe(e)));
+  // Only the newest request may fill the screen: a slow old one mustn't replace it.
+  const turn = useRef(0);
+  const load = async (limit: number, offset: number) => {
+    const mine = ++turn.current;
+    const page = await api<SubmissionPage>(`${base}?${query}&limit=${limit}&offset=${offset}`);
+    if (mine === turn.current) {
+      setItems(page.data);
+      setCounts(page.counts);
+      setChecked(new Set());
+      // Keep the selection if it's still listed (or came from a link); else the newest.
+      const link = linked.current;
+      linked.current = null;
+      setSelected((s) => (s && (s === link || page.data.some((i) => i.id === s)) ? s : page.data[0]?.id ?? null));
+    }
+    return page;
   };
 
   const patchLocal = (id: string, change: Partial<Submission>) => {
@@ -107,26 +78,15 @@ function Inbox({ form }: { form: Form }) {
       setCounts(next);
     }
     setItems((list) => list.map((s) => (s.id === id ? { ...s, ...change } : s)));
+    if (change.status) sidesChanged();
   };
 
   const bulk = async (action: string) => {
-    if (action === 'delete' && !confirm(`Delete ${checked.size} answer${checked.size === 1 ? '' : 's'}? This can't be undone.`)) return;
+    if (action === 'delete' && !(await ask(`Delete ${count(checked.size, 'answer')}?`, 'Delete', 'They will be gone for good.'))) return;
     try {
       await api(`${base}/bulk`, 'POST', { ids: [...checked], action });
       reload();
-    } catch (e) {
-      setError(describe(e));
-    }
-  };
-
-  const deleteOlder = async () => {
-    const answer = prompt('Delete every answer older than how many days?', '365');
-    const days = Number(answer);
-    if (!answer || !Number.isInteger(days) || days < 1) return;
-    try {
-      const result = await api<{ deleted: number }>(`${base}/delete-older`, 'POST', { days });
-      alert(`Deleted ${result.deleted} answer${result.deleted === 1 ? '' : 's'}.`);
-      reload();
+      sidesChanged();
     } catch (e) {
       setError(describe(e));
     }
@@ -138,89 +98,135 @@ function Inbox({ form }: { form: Form }) {
   return (
     <div class="inbox">
       <div class="inbox__top">
-        <div class="tabs inbox__views" role="tablist">
+        <div class="segmented" role="group" aria-label="Show">
           {VIEWS.filter(([v]) => v !== 'spam' || (counts?.spam ?? 0) > 0 || view === 'spam').map(([v, label]) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} class={view === v ? 'is-active' : ''}
-                    onClick={() => setView(v)}>
-              {label}{counts && <span class="tabs__count">{counts[v as keyof typeof counts] ?? 0}</span>}
+            <button key={v} type="button" aria-pressed={view === v} class={view === v ? 'is-active' : ''} onClick={() => setView(v)}>
+              {label} {counts && <span class="inbox__count">{counts[v as keyof typeof counts] ?? 0}</span>}
             </button>
           ))}
         </div>
-        <div class="toolbar inbox__filters">
-          <input class="search" type="search" placeholder="Search answers" aria-label="Search answers"
-                 value={search} onInput={(e) => setSearch(e.currentTarget.value)} />
-          <label class="inline-field">From <input type="date" value={from} onInput={(e) => setFrom(e.currentTarget.value)} /></label>
-          <label class="inline-field">To <input type="date" value={to} onInput={(e) => setTo(e.currentTarget.value)} /></label>
-          <a class="btn btn--plain" href={apiUrl(`/forms/${form.id}/submissions.csv?${query}`)} download>Export CSV</a>
-          <Button onClick={() => void deleteOlder()}>Delete old…</Button>
+        <input class="search" type="search" placeholder="Search answers" aria-label="Search answers"
+               value={search} onInput={(e) => setSearch(e.currentTarget.value)} />
+        <div class="row-actions">
+          <Button onClick={() => setBox('dates')}>{from || to ? `${from ? dayName(from) : 'Start'} to ${to ? dayName(to) : 'now'}` : 'Dates'}</Button>
+          <a class="btn btn--plain" href={apiUrl(`/forms/${form.id}/submissions.csv?${query}`)} download>Download</a>
+          <Button onClick={() => setBox('old')}>Delete old</Button>
         </div>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
+      {message && <Notice tone="success">{message}</Notice>}
+      {box === 'dates' && <DatesBox from={from} to={to} onDone={(a, b) => { setFrom(a); setTo(b); setBox(null); }} onClose={() => setBox(null)} />}
+      {box === 'old' && (
+        <DeleteOldBox base={base} onClose={() => setBox(null)} onDone={(n) => {
+          setBox(null);
+          setMessage(n ? `Deleted ${count(n, 'answer')}.` : 'No answers were that old.');
+          setTimeout(() => setMessage(null), 6000);
+          reload();
+          sidesChanged();
+        }} />
+      )}
 
       <div class="inbox__body">
         <section class="inbox__list" aria-label="Answers">
           <div class="inbox__bulk">
             <label class="check">
-              <input type="checkbox" checked={allChecked} aria-label="Select all shown"
+              <input type="checkbox" checked={allChecked} disabled={!items.length} aria-label="Select all shown"
                      onChange={(e) => setChecked(e.currentTarget.checked ? new Set(items.map((i) => i.id)) : new Set())} />
             </label>
             {checked.size > 0 ? (
               <div class="row-actions">
-                <span class="muted small">{checked.size} selected</span>
-                <Button onClick={() => void bulk('read')}>Mark read</Button>
                 <Button onClick={() => void bulk('done')}>Done</Button>
-                {view === 'spam'
-                  ? <Button onClick={() => void bulk('new')}>Not spam</Button>
-                  : <Button onClick={() => void bulk('new')}>Mark new</Button>}
+                <Button onClick={() => void bulk('new')}>{view === 'spam' ? 'Not spam' : 'New'}</Button>
+                {view !== 'spam' && <Button onClick={() => void bulk('spam')}>Spam</Button>}
                 <Button variant="danger" onClick={() => void bulk('delete')}>Delete</Button>
               </div>
-            ) : (
-              <span class="muted small">{state === 'ready' ? `${items.length}${cursor ? '+' : ''} shown` : ''}</span>
-            )}
+            ) : <span class="muted small">Tick some to change them together</span>}
           </div>
-          {state === 'loading' && <p class="muted inbox__empty">Loading…</p>}
-          {state === 'ready' && !items.length && (
-            <div class="inbox__empty">
-              {filtered ? <p class="muted">Nothing matches these filters.</p>
-                : form.published_version === null ? <p class="muted">Publish the form to start receiving answers.</p>
-                : <p class="muted">No answers here yet.</p>}
-            </div>
-          )}
-          <ol class="inbox__items">
-            {items.map((item) => (
-              <li key={item.id} class={`inbox-item${item.id === selected ? ' is-selected' : ''}${item.status === 'new' ? ' is-new' : ''}`}>
-                <input type="checkbox" aria-label="Select" checked={checked.has(item.id)}
-                       onChange={(e) => {
-                         const next = new Set(checked);
-                         if (e.currentTarget.checked) next.add(item.id); else next.delete(item.id);
-                         setChecked(next);
-                       }} />
-                <button type="button" class="inbox-item__main" onClick={() => setSelected(item.id)}>
-                  <span class="inbox-item__who">{item.name || item.email || 'Anonymous'}</span>
-                  <span class="inbox-item__when">{shortDate(item.created_at)}</span>
-                  <span class="inbox-item__preview">{preview(item)}</span>
-                </button>
-                <button type="button" class={`star${item.starred ? ' is-on' : ''}`} aria-pressed={item.starred}
-                        aria-label={item.starred ? 'Unstar' : 'Star'}
-                        onClick={() => {
-                          patchLocal(item.id, { starred: !item.starred });
-                          void api(`${base}/${item.id}`, 'PATCH', { starred: !item.starred }).catch((e: unknown) => setError(describe(e)));
-                        }}>★</button>
-              </li>
-            ))}
-          </ol>
-          {cursor && <div class="more"><Button onClick={more}>Show more</Button></div>}
+          <ServerPages<Submission>
+            of={query} again={again} row={62} head={0} problem={describe} load={load}
+            empty={(
+              <p class="muted inbox__empty">
+                {filtered ? 'Nothing matches.'
+                  : form.published_version === null ? 'Publish the form to start receiving answers.'
+                  : 'No answers here yet.'}
+              </p>
+            )}
+          >
+            {() => (
+              <ol class="inbox__items">
+                {items.map((item) => (
+                  <li key={item.id} class={`inbox-item${item.id === selected ? ' is-selected' : ''}${item.status === 'new' ? ' is-new' : ''}`}>
+                    <input type="checkbox" aria-label="Select" checked={checked.has(item.id)}
+                           onChange={(e) => {
+                             const next = new Set(checked);
+                             if (e.currentTarget.checked) next.add(item.id); else next.delete(item.id);
+                             setChecked(next);
+                           }} />
+                    <button type="button" class="inbox-item__main" onClick={() => setSelected(item.id)}>
+                      <span class="inbox-item__who">{item.name || item.email || 'No name'}</span>
+                      <span class="inbox-item__when">{shortDate(item.created_at)}</span>
+                      <span class="inbox-item__preview">{preview(item) || ' '}</span>
+                    </button>
+                    <button type="button" class={`star${item.starred ? ' is-on' : ''}`} aria-pressed={item.starred}
+                            aria-label={item.starred ? 'Unstar' : 'Star'}
+                            onClick={() => {
+                              patchLocal(item.id, { starred: !item.starred });
+                              void api(`${base}/${item.id}`, 'PATCH', { starred: !item.starred }).catch((e: unknown) => setError(describe(e)));
+                            }}>★</button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </ServerPages>
         </section>
 
         <section class="inbox__detail" aria-label="The selected answer">
           {selected
             ? <Detail key={selected} base={base} id={selected}
                       onChange={(s) => patchLocal(s.id, s)}
-                      onDeleted={() => { setSelected(null); reload(); }} />
+                      onDeleted={() => { setSelected(null); reload(); sidesChanged(); }} />
             : <p class="muted inbox__empty">Choose an answer to read it.</p>}
         </section>
       </div>
     </div>
+  );
+}
+
+function DatesBox({ from, to, onDone, onClose }: { from: string; to: string; onDone: (from: string, to: string) => void; onClose: () => void }) {
+  const [a, setA] = useState(from);
+  const [b, setB] = useState(to);
+  return (
+    <FormBox title="Show answers from" action="Show them" onClose={onClose}
+             extra={(from || to) && <Button onClick={() => onDone('', '')}>Any date</Button>}
+             onSubmit={(e) => { e.preventDefault(); onDone(a, b); }}>
+      <div class="form-grid">
+        <label class="field"><span>First day</span><input type="date" value={a} onInput={(e) => setA(e.currentTarget.value)} /></label>
+        <label class="field"><span>Last day</span><input type="date" value={b} onInput={(e) => setB(e.currentTarget.value)} /></label>
+      </div>
+      <p class="hint">Download gives you these too.</p>
+    </FormBox>
+  );
+}
+
+function DeleteOldBox({ base, onDone, onClose }: { base: string; onDone: (deleted: number) => void; onClose: () => void }) {
+  const [days, setDays] = useState('365');
+  const n = Number(days);
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    onDone((await api<{ deleted: number }>(`${base}/delete-older`, 'POST', { days: n })).deleted);
+  });
+  return (
+    <Modal title="Delete old answers" intro="They will be gone for good." onClose={onClose}>
+      <form class="ui-modal__form" onSubmit={onSubmit}>
+        <div class="ui-modal__body">
+          {error && <Notice tone="error">{error}</Notice>}
+          <Field label="Delete answers older than this many days" type="number" value={days} onValue={setDays} hint="365 is a year." />
+        </div>
+        <div class="ui-modal__foot">
+          <Button type="submit" variant="danger" busy={busy} disabled={!Number.isInteger(n) || n < 1 || n > 36500}>Delete them</Button>
+          <Button onClick={onClose}>Cancel</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -230,6 +236,7 @@ function Detail({ base, id, onChange, onDeleted }: {
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [part, setPart] = useState<'answer' | 'notes' | 'more'>('answer');
 
   useEffect(() => {
     api<SubmissionDetail>(`${base}/${id}`)
@@ -272,7 +279,7 @@ function Detail({ base, id, onChange, onDeleted }: {
     }
   };
   const remove = async () => {
-    if (!confirm("Delete this answer? This can't be undone.")) return;
+    if (!(await ask('Delete this answer?', 'Delete', 'It will be gone for good.'))) return;
     try {
       await api(`${base}/${id}`, 'DELETE');
       onDeleted();
@@ -289,7 +296,7 @@ function Detail({ base, id, onChange, onDeleted }: {
     <article class="answer">
       <header class="answer__head">
         <div>
-          <h2>{detail.name || detail.email || 'Anonymous'}</h2>
+          <h2>{detail.name || detail.email || 'No name'}</h2>
           <p class="muted small">
             {detail.email && <><a href={`mailto:${detail.email}`}>{detail.email}</a> · </>}
             Sent {formatDate(detail.created_at)}
@@ -312,7 +319,11 @@ function Detail({ base, id, onChange, onDeleted }: {
         </Notice>
       )}
 
-      <dl class="answers">
+      <PartTabs label="About this answer" at={part} onPart={setPart}
+                parts={[['answer', 'Answer'], ['notes', detail.notes.length ? `Notes (${detail.notes.length})` : 'Notes'],
+                  ['more', detail.jobs.some((j) => j.status === 'failed') ? <>Details <span class="dot" title="Something didn't send" /></> : 'Details']]} />
+
+      {part === 'answer' && <dl class="answers">
         {detail.fields.map((f) => (
           <div key={f.key}>
             <dt>{f.label}</dt>
@@ -338,10 +349,9 @@ function Detail({ base, id, onChange, onDeleted }: {
             <dd>{answerText(detail.answers[key])}</dd>
           </div>
         ))}
-      </dl>
+      </dl>}
 
-      <section class="notes">
-        <h3>Notes</h3>
+      {part === 'notes' && <section class="notes">
         {detail.notes.map((n) => (
           <div key={n.id} class="note">
             <p>{n.body}</p>
@@ -353,9 +363,9 @@ function Detail({ base, id, onChange, onDeleted }: {
                     value={note} onInput={(e) => setNote(e.currentTarget.value)} />
           <Button type="submit" disabled={!note.trim()}>Add note</Button>
         </form>
-      </section>
+      </section>}
 
-      {detail.consents.length > 0 && (
+      {part === 'more' && detail.consents.length > 0 && (
         <section class="notes">
           <h3>Consent given</h3>
           {detail.consents.map((c) => (
@@ -367,7 +377,7 @@ function Detail({ base, id, onChange, onDeleted }: {
         </section>
       )}
 
-      {detail.jobs.length > 0 && (
+      {part === 'more' && detail.jobs.length > 0 && (
         <section class="notes">
           <h3>Emails and passing on</h3>
           <ul class="jobs">
@@ -387,15 +397,15 @@ function Detail({ base, id, onChange, onDeleted }: {
         </section>
       )}
 
-      <details class="answer__meta">
-        <summary>Details</summary>
+      {part === 'more' && <section class="notes">
+        <h3>For the record</h3>
         <dl class="facts">
           <div><dt>Form version</dt><dd>{detail.version}</dd></div>
           {detail.referrer && <div><dt>Sent from</dt><dd>{detail.referrer}</dd></div>}
           {detail.ip && <div><dt>IP address</dt><dd>{detail.ip}</dd></div>}
           <div><dt>ID</dt><dd><code>{detail.id}</code></dd></div>
         </dl>
-      </details>
+      </section>}
     </article>
   );
 }
@@ -417,6 +427,7 @@ function preview(item: Submission): string {
 const today = () => new Date().toDateString();
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const dayFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+const dayName = (day: string) => dayFormat.format(new Date(`${day}T12:00:00`));
 function shortDate(iso: string): string {
   const d = new Date(iso);
   return d.toDateString() === today() ? timeFormat.format(d) : dayFormat.format(d);

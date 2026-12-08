@@ -151,12 +151,7 @@ def list_submissions(
 ) -> dict[str, Any]:
     forms.get_row(conn, form_id)
     where, args = filters.where(conn, form_id)
-    if page.after:
-        where += " AND id < ?"
-        args.append(page.after)
-    rows = conn.execute(
-        f"SELECT * FROM submissions WHERE {where} ORDER BY id DESC LIMIT ?", (*args, page.limit + 1)
-    ).fetchall()
+    rows = page.fetch(conn, "*", "submissions", where, args)
     result = page.result([submissions.summary(r) for r in rows])
     counts = conn.execute(
         "SELECT status, starred, COUNT(*) AS n FROM submissions WHERE form_id = ? GROUP BY status, starred",

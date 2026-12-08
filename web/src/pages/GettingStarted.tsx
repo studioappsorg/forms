@@ -1,7 +1,7 @@
 /** Getting started: the few things to do before a form is taking answers. */
 
 import { api, type SetupStatus } from '../api';
-import { BASE, Link } from '../router';
+import { BASE, HUB, Link } from '../router';
 import { Loading, PageHeader, useLoad } from '../ui';
 
 const STEPS: Record<string, { title: string; text: string; link: (s: SetupStatus) => [string, string] }> = {
@@ -12,8 +12,8 @@ const STEPS: Record<string, { title: string; text: string; link: (s: SetupStatus
   },
   sending: {
     title: 'Connect an email service',
-    text: 'So you hear about every new answer, and people can get a reply. Postmark, Mailgun, SMTP2GO, AuthSMTP or any SMTP server; then use Check the connection.',
-    link: () => ['/settings', 'Set up sending email'],
+    text: 'So you hear about every new answer, and people can get a reply.',
+    link: () => ['/settings/email', 'Set up email'],
   },
   form: {
     title: 'Make a form',
@@ -51,7 +51,7 @@ export function GettingStarted() {
                   const [href, label] = info.link(s);
                   const external = href.startsWith('/f/');
                   return (
-                    <li key={step.key} class={`step is-open${step.done ? ' is-done' : ''}`}>
+                    <li key={step.key} class={`step${step.done ? ' is-done' : ' is-open'}`}>
                       <div class="step__head">
                         <span class="step__mark" aria-hidden="true">{step.done ? '✓' : i + 1}</span>
                         <span>
@@ -68,14 +68,11 @@ export function GettingStarted() {
                   );
                 })}
               </ol>
-              <div class="card form-card setup-extra">
-                <h2>When you're ready</h2>
-                <p class="muted">
-                  Connect Campaign and Ledger in <Link href="/settings">Settings → Studio Apps</Link>
-                  {s.studio_apps ? ' (done)' : ''}, invite your team in <Link href="/users">Users</Link>, and choose
+              <p class="hint setup-extra">
+                  When you're ready: connect Campaign and Ledger in <Link href="/settings/apps">Settings, Studio Apps</Link>
+                  {s.studio_apps ? ' (done)' : ''}, {HUB ? 'add people in StudioHub' : <>add your team in <Link href="/users">Users</Link></>}, and choose
                   how long to keep answers in each form's settings.
-                </p>
-              </div>
+              </p>
             </>
           );
         })()}

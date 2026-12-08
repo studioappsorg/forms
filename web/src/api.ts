@@ -283,6 +283,8 @@ export type InboxCounts = Record<'inbox' | 'new' | 'read' | 'done' | 'spam' | 's
 
 export interface SubmissionPage extends Page<Submission> {
   counts: InboxCounts;
+  /** How many there are altogether, when asked for by `offset`. */
+  total: number;
 }
 
 export function answerText(value: AnswerValue | undefined): string {

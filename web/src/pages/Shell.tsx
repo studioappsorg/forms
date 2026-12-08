@@ -1,36 +1,28 @@
-/** The signed-in layout: the app bar across the top, the current screen below. */
+/** The signed-in layout: the app bar across the top, then the current screen with what to do
+ * next on its left and how to do it on its right. */
 
-import type { JSX } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { Workspace } from '@studioapps/ui';
+import type { ComponentChildren, JSX } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
 import { match, navigate, usePath } from '../router';
 import { AppBar } from '../nav';
+import { helpFor, useNextSteps } from '../sides';
 import { FormBuilder } from '../builder/FormBuilder';
 import { Account } from './Account';
-import { FormShare } from './FormShare';
-import { Submissions } from './Submissions';
-import { FormSettingsPage } from './FormSettings';
+import { FormScreen } from './FormPage';
 import { Forms } from './Forms';
 import { GettingStarted } from './GettingStarted';
 import { NotFound } from './NotFound';
 import { SettingsPage } from './Settings';
 import { Users } from './Users';
 
-type Params = Record<string, string>;
-
-/** Exact patterns, most specific first. */
-const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
+const ROUTES: Array<[string, () => JSX.Element]> = [
   ['/forms', () => <Forms />],
   ['/settings', () => <SettingsPage />],
+  ['/settings/:tab', () => <SettingsPage />],
   ['/users', () => <Users />],
   ['/account', () => <Account />],
   ['/setup', () => <GettingStarted />],
-];
-
-const FORM_ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
-  ['/forms/:id', (p) => <FormBuilder key={p.id} formId={p.id!} />],
-  ['/forms/:id/submissions', (p) => <Submissions key={p.id} formId={p.id!} />],
-  ['/forms/:id/settings', (p) => <FormSettingsPage key={p.id} formId={p.id!} />],
-  ['/forms/:id/share', (p) => <FormShare key={p.id} formId={p.id!} />],
 ];
 
 export function Shell() {
@@ -42,25 +34,30 @@ export function Shell() {
   }, [rawPath]);
   const path = rawPath === '/' ? '/forms' : rawPath;
 
-  // One form's screens have their own layout: the app bar, then the form's bar.
-  for (const [pattern, render] of FORM_ROUTES) {
-    const params = match(pattern, path);
-    if (params) return render(params);
-  }
+  // The builder has the whole window.
+  const building = match('/forms/:id', path);
+  if (building) return <FormBuilder key={building.id} formId={building.id!} />;
 
-  let page: JSX.Element | null = null;
-  for (const [pattern, render] of ROUTES) {
-    const params = match(pattern, path);
-    if (params) {
-      page = render(params);
-      break;
-    }
-  }
+  const form = match('/forms/:id/:section', path) ?? match('/forms/:id/:section/:tab', path);
+  if (form) return <FormScreen key={form.id} formId={form.id!} section={form.section!} path={path} />;
 
+  const page = ROUTES.find(([pattern]) => match(pattern, path))?.[1];
+  return <Screen path={path}>{page ? page() : <NotFound />}</Screen>;
+}
+
+/** One screen. `bar` goes under the app bar: the open form's tabs. */
+export function Screen({ path, bar, children }: { path: string; bar?: ComponentChildren; children: ComponentChildren }) {
+  const left = useNextSteps(path);
+  const main = useRef<HTMLElement>(null);
+  // On a computer this part scrolls, not the window, so a new screen starts at its top.
+  useEffect(() => main.current?.scrollTo(0, 0), [path]);
   return (
-    <div class="shell">
+    <div class="shell shell--app">
       <AppBar />
-      <main class="content">{page ?? <NotFound />}</main>
+      {bar}
+      <Workspace left={left} right={helpFor(path)}>
+        <main class="content" ref={main}><div class="content__page">{children}</div></main>
+      </Workspace>
     </div>
   );
 }

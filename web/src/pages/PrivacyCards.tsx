@@ -2,7 +2,8 @@
 
 import { useState } from 'preact/hooks';
 import { api, apiUrl, type Settings } from '../api';
-import { Button, describe, Field, Notice, Select, useSubmit } from '../ui';
+import { ask } from '../box';
+import { Button, count, describe, Field, Notice, Select, useSubmit } from '../ui';
 
 export function CaptchaCard({ settings, onSaved }: { settings: Settings; onSaved: () => void }) {
   const [provider, setProvider] = useState(settings.captcha.provider);
@@ -56,7 +57,7 @@ export function PrivacyCard() {
   });
   const erase = async () => {
     if (!found) return;
-    if (!confirm(`Delete all ${found.answers} answers holding ${found.email}, with their notes and consent records? This can't be undone.`)) return;
+    if (!(await ask(`Delete everything from ${found.email}?`, 'Delete it all', `${count(found.answers, 'answer')}, with notes and consent records, will be gone for good.`))) return;
     try {
       const result = await api<{ deleted: number }>('/privacy/erase', 'POST', { email: found.email });
       setDone(`Deleted ${result.deleted} answer${result.deleted === 1 ? '' : 's'}.`);

@@ -3,10 +3,11 @@
 import { useState } from 'preact/hooks';
 import type { ContactRole, FileKind, FormDefinition, FormField, Theme } from '../api';
 import { Button, Checkbox, Field, Select, TextArea } from '../ui';
+import { PartTabs } from '../parts';
 import { decides, isChoice, isLayout, typeInfo } from './model';
 
 const CONTACT_ROLES: Array<[ContactRole, string, FormField['type'][]]> = [
-  ['', 'Nothing', []],
+  ['', 'Nothing special', []],
   ['name', 'Full name', ['short_text', 'hidden']],
   ['first_name', 'First name', ['short_text', 'hidden']],
   ['last_name', 'Last name', ['short_text', 'hidden']],
@@ -24,130 +25,135 @@ interface FieldProps {
   definition: FormDefinition;
   onChange: (change: Partial<FormField>) => void;
   onRename: (key: string) => void;
-  onMove: (delta: -1 | 1) => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
 }
 
-export function FieldInspector({ field, definition, onChange, onRename, onMove, onDuplicate, onDelete }: FieldProps) {
+type Part = 'question' | 'limits' | 'more';
+const LIMITED: FormField['type'][] = ['short_text', 'long_text', 'number', 'date', 'file'];
+
+/** The selected question: what it asks, what's allowed, and the rest, a short tab each. */
+export function FieldInspector({ field, definition, onChange, onRename }: FieldProps) {
+  const [chosen, setPart] = useState<Part>('question');
   const info = typeInfo(field.type);
   const t = field.type;
-  const index = definition.fields.findIndex((f) => f.key === field.key);
   const roles = CONTACT_ROLES.filter(([role, , types]) => role === '' || types.includes(t));
   const isInput = !isLayout(t);
+  const parts: Array<[Part, string]> = [['question', isInput ? 'Question' : 'Words']];
+  if (LIMITED.includes(t)) parts.push(['limits', t === 'file' ? 'Files' : 'Limits']);
+  if (t !== 'page_break') parts.push(['more', 'More']);
+  const part = parts.some(([key]) => key === chosen) ? chosen : 'question';
 
   return (
     <div class="inspector">
       <h2 class="inspector__title"><span aria-hidden="true">{info.icon}</span> {info.label}</h2>
-      <div class="form">
-        {t === 'heading' && <Field label="Heading" value={field.label} onValue={(label) => onChange({ label })} />}
-        {t === 'paragraph' && (
-          <TextArea label="Text" value={field.text} rows={6} onValue={(text) => onChange({ text })}
-                    hint="Markdown: **bold**, *italic*, [link](https://…), lists." />
-        )}
-        {t === 'divider' && <p class="muted small">A line between parts of the form.</p>}
-        {t === 'page_break' && (
-          <>
-            <Field label="Step title" value={field.label} onValue={(label) => onChange({ label })}
-                   hint="Shown at the top of the step, e.g. “About the job”." />
-            <p class="muted small">Everything below this, up to the next step, is one step. People see a progress bar and Next and Back buttons. Without JavaScript every step shows at once.</p>
-          </>
-        )}
+      {parts.length > 1 && <PartTabs label="Parts of this question" parts={parts} at={part} onPart={setPart} />}
 
-        {isInput && t !== 'consent' && (
-          <Field label={t === 'hidden' ? 'Name (for you)' : 'Question'} value={field.label} onValue={(label) => onChange({ label })} />
-        )}
-        {t === 'consent' && (
-          <TextArea label="What they agree to" value={field.text} rows={3} onValue={(text) => onChange({ text })}
-                    hint="Shown beside the tick box. Markdown links work: [privacy policy](https://…)" />
-        )}
-        {isInput && t !== 'hidden' && (
-          <Field label="Help text" value={field.help} onValue={(help) => onChange({ help })} hint="Shown under the question." />
-        )}
-        {(['short_text', 'long_text', 'email', 'phone', 'number'].includes(t) || (t === 'single_choice' && field.display === 'dropdown')) && (
-          <Field label="Placeholder" value={field.placeholder} onValue={(placeholder) => onChange({ placeholder })}
-                 hint="Faint example text inside the box. Don't rely on it for instructions." />
-        )}
+      {part === 'question' && (
+        <div class="form">
+          {t === 'heading' && <Field label="Heading" value={field.label} onValue={(label) => onChange({ label })} />}
+          {t === 'paragraph' && (
+            <TextArea label="Words" value={field.text} rows={6} onValue={(text) => onChange({ text })}
+                      hint="**bold**, *italic*, [link](https://…)" />
+          )}
+          {t === 'divider' && <p class="muted small">A line between parts of the form.</p>}
+          {t === 'page_break' && (
+            <>
+              <Field label="Step title" value={field.label} onValue={(label) => onChange({ label })}
+                     hint="Shown at the top of the step, e.g. “About the job”." />
+              <p class="muted small">Everything below this, up to the next step, is one step. People see how far they've got, with Next and Back buttons.</p>
+            </>
+          )}
+          {isInput && t !== 'consent' && (
+            <Field label={t === 'hidden' ? 'Name (for you)' : 'Question'} value={field.label} onValue={(label) => onChange({ label })} />
+          )}
+          {t === 'consent' && (
+            <TextArea label="What they agree to" value={field.text} rows={3} onValue={(text) => onChange({ text })}
+                      hint="For a link: [privacy policy](https://…)" />
+          )}
+          {isChoice(t) && <OptionsEditor options={field.options} onOptions={(options) => onChange({ options })} />}
+          {t === 'single_choice' && (
+            <Select label="Show as" value={field.display} onValue={(display) => onChange({ display: display as FormField['display'] })}
+                    options={[['radio', 'Buttons (all visible)'], ['dropdown', 'A dropdown list']]} />
+          )}
+          {isInput && t !== 'hidden' && (
+            <Field label="Help under it" value={field.help} onValue={(help) => onChange({ help })} />
+          )}
+          {t === 'hidden' && (
+            <Field label="Value" value={field.default} onValue={(value) => onChange({ default: value })}
+                   hint={`Sent with every answer. The page address can set it instead: ?${field.key}=newsletter`} />
+          )}
+          {isInput && t !== 'hidden' && (
+            <Checkbox label={t === 'consent' ? 'They must tick it' : 'They must answer this'} checked={field.required} onChecked={(required) => onChange({ required })} />
+          )}
+          {isInput && t !== 'hidden' && t !== 'consent' && (
+            <Checkbox label="Half width" checked={field.width === 'half'} onChecked={(half) => onChange({ width: half ? 'half' : 'full' })}
+                      hint="Two in a row sit side by side." />
+          )}
+        </div>
+      )}
 
-        {isChoice(t) && <OptionsEditor options={field.options} onOptions={(options) => onChange({ options })} />}
-        {t === 'single_choice' && (
-          <Select label="Show as" value={field.display} onValue={(display) => onChange({ display: display as FormField['display'] })}
-                  options={[['radio', 'Buttons (all visible)'], ['dropdown', 'A dropdown list']]} />
-        )}
-
-        {(t === 'short_text' || t === 'long_text') && (
-          <Field label="Most characters" type="number" value={num(field.max_length)}
-                 onValue={(v) => onChange({ max_length: toNum(v) })} hint="Leave empty for no limit." />
-        )}
-        {t === 'number' && (
-          <div class="form-grid">
-            <Field label="Smallest" type="number" value={num(field.min)} onValue={(v) => onChange({ min: toNum(v) })} />
-            <Field label="Largest" type="number" value={num(field.max)} onValue={(v) => onChange({ max: toNum(v) })} />
-            <Field label="Step" type="number" value={num(field.step)} onValue={(v) => onChange({ step: toNum(v) })}
-                   hint="1 for whole numbers." />
-          </div>
-        )}
-        {t === 'date' && (
-          <div class="form-grid">
-            <label class="field">
-              <span>Earliest</span>
-              <input type="date" value={field.min_date ?? ''} onInput={(e) => onChange({ min_date: e.currentTarget.value || null })} />
-            </label>
-            <label class="field">
-              <span>Latest</span>
-              <input type="date" value={field.max_date ?? ''} onInput={(e) => onChange({ max_date: e.currentTarget.value || null })} />
-            </label>
-          </div>
-        )}
-        {t === 'hidden' && (
-          <Field label="Value" value={field.default} onValue={(value) => onChange({ default: value })}
-                 hint={`Sent with every answer. The page address can set it instead: ?${field.key}=newsletter`} />
-        )}
-
-        {isInput && t !== 'hidden' && (
-          <Checkbox label="Required" checked={field.required} onChecked={(required) => onChange({ required })}
-                    hint={t === 'consent' ? 'They must tick it to send the form.' : 'They must answer before sending.'} />
-        )}
-        {t === 'file' && (
-          <>
-            <div class="field">
-              <span>What can be attached</span>
-              {FILE_KINDS.map(([kind, label]) => (
-                <Checkbox key={kind} label={label} checked={field.accept.includes(kind)}
-                          onChecked={(on) => onChange({ accept: on ? [...field.accept, kind] : field.accept.filter((k) => k !== kind) })} />
-              ))}
-            </div>
+      {part === 'limits' && (
+        <div class="form">
+          {(t === 'short_text' || t === 'long_text') && (
+            <Field label="Most letters" type="number" value={num(field.max_length)}
+                   onValue={(v) => onChange({ max_length: toNum(v) })} hint="Leave empty for no limit." />
+          )}
+          {t === 'number' && (
+            <>
+              <div class="form-grid">
+                <Field label="Smallest" type="number" value={num(field.min)} onValue={(v) => onChange({ min: toNum(v) })} />
+                <Field label="Largest" type="number" value={num(field.max)} onValue={(v) => onChange({ max: toNum(v) })} />
+              </div>
+              <Field label="Goes up by" type="number" value={num(field.step)} onValue={(v) => onChange({ step: toNum(v) })} hint="1 for whole numbers." />
+            </>
+          )}
+          {t === 'date' && (
             <div class="form-grid">
-              <Field label="Most files" type="number" value={String(field.max_files)}
-                     onValue={(v) => onChange({ max_files: Math.min(5, Math.max(1, Number(v) || 1)) })} />
-              <Field label="Largest file (MB)" type="number" value={String(field.max_size_mb)}
-                     onValue={(v) => onChange({ max_size_mb: Math.min(25, Math.max(1, Number(v) || 10)) })} />
+              <label class="field">
+                <span>Earliest</span>
+                <input type="date" value={field.min_date ?? ''} onInput={(e) => onChange({ min_date: e.currentTarget.value || null })} />
+              </label>
+              <label class="field">
+                <span>Latest</span>
+                <input type="date" value={field.max_date ?? ''} onInput={(e) => onChange({ max_date: e.currentTarget.value || null })} />
+              </label>
             </div>
-            <p class="muted small">Files are kept on your server and only people who log in can download them.</p>
-          </>
-        )}
-        {isInput && t !== 'hidden' && t !== 'consent' && (
-          <Checkbox label="Half width" checked={field.width === 'half'} onChecked={(half) => onChange({ width: half ? 'half' : 'full' })}
-                    hint="Two half-width fields in a row sit side by side (on wider screens)." />
-        )}
-        {roles.length > 1 && (
-          <Select label="This answer is the contact's…" value={field.contact}
-                  onValue={(contact) => onChange({ contact: contact as ContactRole })}
-                  options={roles.map(([role, label]) => [role, label])}
-                  hint="Used when answers are passed on to Campaign or Ledger." />
-        )}
-        {t !== 'page_break' && t !== 'hidden' && (
-          <ConditionEditor field={field} definition={definition} onChange={(show_if) => onChange({ show_if })} />
-        )}
-        <KeyEditor field={field} definition={definition} onRename={onRename} />
-      </div>
+          )}
+          {t === 'file' && (
+            <>
+              <div class="field">
+                <span>What can be attached</span>
+                {FILE_KINDS.map(([kind, label]) => (
+                  <Checkbox key={kind} label={label} checked={field.accept.includes(kind)}
+                            onChecked={(on) => onChange({ accept: on ? [...field.accept, kind] : field.accept.filter((k) => k !== kind) })} />
+                ))}
+              </div>
+              <div class="form-grid">
+                <Field label="Most files" type="number" value={String(field.max_files)}
+                       onValue={(v) => onChange({ max_files: Math.min(5, Math.max(1, Number(v) || 1)) })} />
+                <Field label="Largest file (MB)" type="number" value={String(field.max_size_mb)}
+                       onValue={(v) => onChange({ max_size_mb: Math.min(25, Math.max(1, Number(v) || 10)) })} />
+              </div>
+              <p class="muted small">Only people who log in to Forms can open them.</p>
+            </>
+          )}
+        </div>
+      )}
 
-      <div class="inspector__actions">
-        <Button onClick={() => onMove(-1)} disabled={index <= 0}>↑ Move up</Button>
-        <Button onClick={() => onMove(1)} disabled={index >= definition.fields.length - 1}>↓ Move down</Button>
-        <Button onClick={onDuplicate}>Duplicate</Button>
-        <Button variant="danger" onClick={onDelete}>Delete</Button>
-      </div>
+      {part === 'more' && (
+        <div class="form">
+          {(['short_text', 'long_text', 'email', 'phone', 'number'].includes(t) || (t === 'single_choice' && field.display === 'dropdown')) && (
+            <Field label="Faint example in the box" value={field.placeholder} onValue={(placeholder) => onChange({ placeholder })} />
+          )}
+          {roles.length > 1 && (
+            <Select label="This answer is their…" value={field.contact}
+                    onValue={(contact) => onChange({ contact: contact as ContactRole })}
+                    options={roles.map(([role, label]) => [role, label])}
+                    hint="So Forms knows who sent it, and where to reply." />
+          )}
+          {t !== 'hidden' && <ConditionEditor field={field} definition={definition} onChange={(show_if) => onChange({ show_if })} />}
+          <KeyEditor field={field} definition={definition} onRename={onRename} />
+        </div>
+      )}
     </div>
   );
 }
@@ -197,7 +203,7 @@ function ConditionEditor({ field, definition, onChange }: {
 function OptionsEditor({ options, onOptions }: { options: string[]; onOptions: (options: string[]) => void }) {
   const [text, setText] = useState(options.join('\n'));
   return (
-    <TextArea label="Options" rows={Math.max(3, text.split('\n').length + 1)} value={text}
+    <TextArea label="Options" rows={Math.min(8, Math.max(3, text.split('\n').length + 1))} value={text}
               onValue={(value) => {
                 setText(value);
                 onOptions(value.split('\n').map((o) => o.trim()).filter(Boolean));
@@ -243,29 +249,34 @@ interface DetailsProps {
 }
 
 export function FormDetails({ name, definition, onName, onChange }: DetailsProps) {
+  const [part, setPart] = useState<'words' | 'after'>('words');
   const success = definition.success;
   return (
     <div class="inspector">
-      <h2 class="inspector__title">Form details</h2>
-      <div class="form">
-        <Field label="Name" value={name} onValue={onName} hint="For you, in Forms. Visitors see the title." />
-        <Field label="Title" value={definition.title} onValue={(title) => onChange({ title })} />
-        <TextArea label="Introduction" value={definition.intro} rows={4} onValue={(intro) => onChange({ intro })}
-                  hint="Shown under the title. Markdown: **bold**, *italic*, [link](https://…)." />
-        <Field label="Button" value={definition.submit_label} onValue={(submit_label) => onChange({ submit_label })} />
-
-        <h3 class="panel-title">After sending</h3>
-        <Select label="Then" value={success.kind}
-                onValue={(kind) => onChange({ success: { ...success, kind: kind as typeof success.kind } })}
-                options={[['message', 'Show a thank-you message'], ['redirect', 'Go to another page']]} />
-        {success.kind === 'message' ? (
-          <TextArea label="Thank-you message" value={success.message} rows={4}
-                    onValue={(message) => onChange({ success: { ...success, message } })} />
-        ) : (
-          <Field label="Web address" type="url" value={success.redirect_url} placeholder="https://yourbusiness.com/thanks"
-                 onValue={(redirect_url) => onChange({ success: { ...success, redirect_url } })} />
-        )}
-      </div>
+      <PartTabs label="Parts of the form" parts={[['words', 'Words'], ['after', 'After sending']]} at={part} onPart={setPart} />
+      {part === 'words' ? (
+        <div class="form">
+          <Field label="Title" value={definition.title} onValue={(title) => onChange({ title })} />
+          <TextArea label="Words under the title" value={definition.intro} rows={4} onValue={(intro) => onChange({ intro })}
+                    hint="**bold**, *italic*, [link](https://…)" />
+          <Field label="Words on the send button" value={definition.submit_label} onValue={(submit_label) => onChange({ submit_label })} />
+          <Field label="Your name for it" value={name} onValue={onName} hint="Only you see this." />
+        </div>
+      ) : (
+        <div class="form">
+          <Select label="When they've sent it" value={success.kind}
+                  onValue={(kind) => onChange({ success: { ...success, kind: kind as typeof success.kind } })}
+                  options={[['message', 'Show a thank-you message'], ['redirect', 'Go to another page']]} />
+          {success.kind === 'message' ? (
+            <TextArea label="Thank-you message" value={success.message} rows={5}
+                      onValue={(message) => onChange({ success: { ...success, message } })} />
+          ) : (
+            <Field label="Web address" type="url" value={success.redirect_url} placeholder="https://yourbusiness.com/thanks"
+                   onValue={(redirect_url) => onChange({ success: { ...success, redirect_url } })} />
+          )}
+          <p class="muted small">To email them a reply too, choose Settings, then Reply to them.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -274,11 +285,13 @@ const SWATCHES = ['#4768da', '#0f766e', '#15803d', '#b45309', '#be123c', '#7c3ae
 
 /** How the form looks: light or dark, its accent colour, corners and font. */
 export function DesignPanel({ theme, onChange }: { theme: Theme; onChange: (theme: Theme) => void }) {
+  const [part, setPart] = useState<'colours' | 'shape'>('colours');
   const set = (change: Partial<Theme>) => onChange({ ...theme, ...change });
   return (
     <div class="inspector">
-      <h2 class="inspector__title">Look</h2>
+      <PartTabs label="Parts of the look" parts={[['colours', 'Colours'], ['shape', 'Shape and font']]} at={part} onPart={setPart} />
       <div class="form">
+        {part === 'colours' && <>
         <div class="segmented" role="group" aria-label="Light or dark">
           <button type="button" class={theme.preset === 'light' ? 'is-active' : ''} onClick={() => set({ preset: 'light' })}>Light</button>
           <button type="button" class={theme.preset === 'dark' ? 'is-active' : ''} onClick={() => set({ preset: 'dark' })}>Dark</button>
@@ -297,12 +310,15 @@ export function DesignPanel({ theme, onChange }: { theme: Theme; onChange: (them
         <ColourField label="Page background" value={theme.page} onValue={(page) => set({ page })} hint="Behind the form on its own page. Embeds are see-through." />
         <ColourField label="Form background" value={theme.card} onValue={(card) => set({ card })} />
         <ColourField label="Text" value={theme.text} onValue={(text) => set({ text })} />
+        </>}
+        {part === 'shape' && <>
         <label class="field">
           <span>Corners: {theme.radius}px</span>
           <input type="range" min={0} max={24} value={theme.radius} onInput={(e) => set({ radius: Number(e.currentTarget.value) })} />
         </label>
         <Select label="Font" value={theme.font} onValue={(font) => set({ font: font as Theme['font'] })}
                 options={[['system', 'Clean (system)'], ['serif', 'Classic (serif)'], ['rounded', 'Friendly (rounded)'], ['mono', 'Typewriter (mono)']]} />
+        </>}
         <p class="hint">Visitors see these changes once you publish.</p>
       </div>
     </div>

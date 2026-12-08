@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.15.0 (2026-12-08)
+
+An app, not a web site: on a computer the window doesn't scroll.
+
+- **Side panels on every screen:** what to do next on the left, How to on the right.
+- **An easier builder:** click anything in the form to change it, with move, copy and delete beside
+  it. Undo and redo, plainer names, and short tabs in place of long panels.
+- **Tabs:** a form has Build, Answers, Figures, Settings and Share; its settings, Share and the
+  app's Settings are tabs too.
+- **Pop-up boxes** for a new form, person or key, and for "Are you sure?".
+- **Pages:** forms and answers show a page at a time, with Back, Next and a jump. The API's lists
+  take an `offset` and then give a `total`; calls without one are unchanged.
+- **Copy or delete a form** from its settings.
+- The Studio Apps colours: linen, and navy in dark mode.
+- Behind StudioHub, Forms no longer shows its own email set-up, Users or account, and Getting
+  started counts email as done.
+
 ## 0.14.2 (2026-12-06)
 
 Behind StudioHub:

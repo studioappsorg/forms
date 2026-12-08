@@ -3,6 +3,7 @@
  * check and a test email. The same services as Campaign, so one account can serve both.
  */
 
+import { Steps } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
 import { api, type ProviderName, type SendingStatus, type Settings } from '../api';
 import { useSession } from '../session';
@@ -33,6 +34,7 @@ export function SendingCard({ settings, onSaved }: { settings: Settings; onSaved
   const [username, setUsername] = useState(settings.relay.username);
   const [security, setSecurity] = useState(settings.relay.security);
   const [saved, setSaved] = useState(false);
+  const [step, setStep] = useState(0);
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<{ ok: boolean; message: string } | null>(null);
   const [testTo, setTestTo] = useState(session.user.email);
@@ -108,6 +110,9 @@ export function SendingCard({ settings, onSaved }: { settings: Settings; onSaved
       {error && <Notice tone="error">{error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
 
+      <Steps label="Sending email" steps={['Who it\'s from', 'Email service', 'Test it']} at={step} onStep={setStep} />
+
+      <div class="form" hidden={step !== 0}>
       <div class="form-grid">
         <Field label="From name" value={fromName} onValue={setFromName} placeholder="Hilltop Bakery" />
         <Field label="From address" type="email" value={fromEmail} onValue={setFromEmail} placeholder="hello@hilltopbakery.com.au"
@@ -116,6 +121,9 @@ export function SendingCard({ settings, onSaved }: { settings: Settings; onSaved
       <Field label="Replies to auto-replies go to" type="email" value={replyTo} onValue={setReplyTo}
              hint="Optional. Notifications to you are set to reply to the person who sent the form." />
 
+      </div>
+
+      <div class="form" hidden={step !== 1}>
       <fieldset class="consent">
         <legend>Email service</legend>
         <div class="presets providers">
@@ -156,20 +164,27 @@ export function SendingCard({ settings, onSaved }: { settings: Settings; onSaved
                hint={secretSet ? 'Saved. Leave empty to keep it.' : provider === 'smtp' ? 'Leave empty if the server needs no login.' : undefined} />
       )}
 
-      <div class="actions">
-        <Button type="submit" variant="primary" busy={busy}>Save</Button>
-        {provider && <Button busy={checking} onClick={() => void runCheck()}>Check the connection</Button>}
       </div>
-      {check && <Notice tone={check.ok ? 'success' : 'error'}>{check.message}</Notice>}
 
-      {provider && (
-        <div class="inset">
+      {step < 2 && (
+        <div class="actions">
+          <Button type="submit" variant="primary" busy={busy}>Save</Button>
+          <Button onClick={() => setStep(step + 1)}>Next</Button>
+        </div>
+      )}
+
+      {step === 2 && !provider && <p class="muted">Choose an email service first.</p>}
+      {step === 2 && provider && (
+        <>
+          <p class="hint">Save first, then check that it works.</p>
+          <div class="actions"><Button busy={checking} onClick={() => void runCheck()}>Check the connection</Button></div>
+          {check && <Notice tone={check.ok ? 'success' : 'error'}>{check.message}</Notice>}
           <div class="form-grid">
             <Field label="Send a test email to" type="email" value={testTo} onValue={setTestTo} />
             <div class="field field--end"><Button busy={testing} onClick={() => void sendTest()}>Send test</Button></div>
           </div>
           {testResult && <Notice tone={testResult.ok ? 'success' : 'error'}>{testResult.message}</Notice>}
-        </div>
+        </>
       )}
     </form>
   );
