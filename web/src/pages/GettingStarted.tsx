@@ -36,7 +36,7 @@ export function GettingStarted() {
   const [status] = useLoad(() => api<SetupStatus>('/setup'));
   return (
     <>
-      <PageHeader title="Getting started" intro="Five steps to your first answer. Each one ticks itself off when it's done." />
+      <PageHeader title="Getting started" intro="A few steps to your first answer. Each one ticks itself off when it's done." />
       <Loading result={status}>
         {() => status.state === 'ready' && (() => {
           const s = status.data;

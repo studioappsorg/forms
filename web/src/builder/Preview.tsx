@@ -16,6 +16,7 @@ const RENDER_DELAY_MS = 250;
 
 const BUILDER_STYLES = `
   html, body { overflow: hidden !important; }
+  body.fs-page { background: transparent; }
   [data-key] { cursor: pointer; border-radius: 6px; }
   [data-key]:hover { outline: 2px dashed rgba(71, 104, 218, .45); outline-offset: 4px; }
   .fs-wrap { padding-top: 32px; padding-bottom: 32px; }

@@ -121,7 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(v1)
     app.include_router(public.router)
     if settings.hub:
-        app.include_router(hub.studio_router(settings, hub.HubKeys(settings.hub_url)))
+        app.include_router(hub.studio_router(settings, hub.hub_keys(settings)))
         from . import esp
 
         esp.DESTINATION_CHECK = lambda url: hub.check_destination(settings, url)
@@ -138,8 +138,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.base_path:
         app.add_middleware(BasePath, base=settings.base_path)
     if settings.hub:
+        from studioapps.hub import GatewayOnly
         from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
         app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=list(settings.gateway_ips))
-        app.add_middleware(hub.GatewayOnly, gateway_ips=settings.gateway_ips)
+        app.add_middleware(
+            GatewayOnly,
+            name="Forms",
+            gateway_ips=settings.gateway_ips,
+            problems=errors.problems,
+            open_paths=["/api/v1/health"],  # Docker's check, from inside
+        )
     return app

@@ -25,15 +25,13 @@ def setup_status(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
     answered = conn.execute("SELECT 1 FROM submissions WHERE status != 'spam' LIMIT 1").fetchone()
     done = {
         "business": bool(business.name),
-        # Behind StudioHub, emails go through the hub: nothing to set up here.
-        "sending": bool(
-            request.app.state.settings.hub
-            or (send["ready"] and send["last_check"] and send["last_check"].get("ok"))
-        ),
+        "sending": bool(send["ready"] and send["last_check"] and send["last_check"].get("ok")),
         "form": first is not None,
         "publish": published is not None,
         "answer": answered is not None,
     }
+    if request.app.state.settings.hub:  # emails go through the hub: nothing to set up here
+        del done["sending"]
     apps = (
         settings.get_group(conn, "campaign", CampaignSettings).configured
         or settings.get_group(conn, "ledger", LedgerSettings).configured
