@@ -1,6 +1,6 @@
 [project]
 name = "studioapps-forms"
-version = "0.15.0"
+version = "0.16.0"
 description = "Self-hosted forms for small businesses"
 readme = "README.md"
 license = "MIT"
@@ -14,7 +14,8 @@ dependencies = [
   "markdown-it-py>=3.0",
   # Windows has no time zone database of its own; this supplies it (and in slim containers).
   "tzdata>=2024.1",
-  "cryptography>=43",  # checking StudioHub's signed calls
+  # What every Studio app shares. From the tag's archive, so no git is needed.
+  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.4.0.tar.gz#subdirectory=python",
 ]
 
 [project.optional-dependencies]

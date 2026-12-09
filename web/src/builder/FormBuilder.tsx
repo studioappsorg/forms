@@ -5,7 +5,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { api, ApiError, type FieldType, type Form, type FormDefinition } from '../api';
+import { api, ApiError, type FieldType, type Form } from '../api';
 import { AppBar } from '../nav';
 import { isBoolean, oneOf, usePref } from '../prefs';
 import { Link, onLeave } from '../router';
@@ -277,7 +277,7 @@ function Builder({ initial }: { initial: Form }) {
         </aside>
         <Splitter side="left" width={widths.left} onResize={(w) => resize('left', w)} label="Resize the left panel" />
 
-        <main class="editor__canvas editor__canvas--form" style={{ background: canvasColour(definition.theme) }}>
+        <main class="editor__canvas editor__canvas--form" style={{ background: definition.theme.page || undefined }}>
           {hint && (
             <p class="canvas-hint">
               <strong>Click anything in the form to change it.</strong>
@@ -321,11 +321,6 @@ function Builder({ initial }: { initial: Form }) {
       )}
     </div>
   );
-}
-
-/** The canvas shows the form's own page colour, so the preview sits on what visitors see. */
-function canvasColour(theme: FormDefinition['theme']): string {
-  return theme.page || (theme.preset === 'dark' ? '#10151f' : '#f5f7fb');
 }
 
 function SaveStatus({ state, unpublished }: { state: SaveState; unpublished: boolean }) {

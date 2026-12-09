@@ -1,6 +1,6 @@
 /**
- * Left panel: the questions to add, and the form's questions in order. Short enough not to
- * scroll: a long form's order comes a page at a time.
+ * Left panel: the questions to add, and the form's questions in order. Two columns of big buttons;
+ * a long form's order comes a page at a time.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';

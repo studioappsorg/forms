@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from studioapps.common import db as common
 
 from studioapps.forms import db
 from studioapps.forms.config import Settings
@@ -26,12 +27,12 @@ def test_app_cannot_be_framed_but_forms_can(client: TestClient, owner: Browser) 
     assert "frame-ancestors" not in form_page.headers["content-security-policy"]
 
 
-@pytest.mark.parametrize("applied", range(1, len(db._migrations())))
+@pytest.mark.parametrize("applied", range(1, len(db.migrations(db.MIGRATIONS))))
 def test_upgrade_from_every_version(tmp_path: Path, applied: int, monkeypatch: pytest.MonkeyPatch) -> None:
     """A database left at any earlier migration upgrades cleanly, with a backup first."""
     settings = Settings(data_dir=tmp_path / "data")
-    every = db._migrations()
-    monkeypatch.setattr(db, "_migrations", lambda: every[:applied])
+    every = db.migrations(db.MIGRATIONS)
+    monkeypatch.setattr(common, "migrations", lambda package: every[:applied])
     migrate(settings)
     conn = connect(settings.database_path)
     conn.execute(
@@ -39,10 +40,10 @@ def test_upgrade_from_every_version(tmp_path: Path, applied: int, monkeypatch: p
         " VALUES ('usr_1', 'a@b.c', 'A', 'x', 'now')"
     )
     conn.close()
-    monkeypatch.setattr(db, "_migrations", lambda: every)
+    monkeypatch.setattr(common, "migrations", lambda package: every)
     done = migrate(settings)
     assert len(done) == len(every) - applied
-    assert list((settings.backup_dir).glob("before-migration-*.db"))
+    assert list((settings.backup_dir).glob("before-forms-migration-*.db"))
     conn = connect(settings.database_path)
     assert conn.execute("SELECT email FROM users").fetchone()[0] == "a@b.c"
     conn.close()

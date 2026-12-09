@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 (2026-12-09)
+
+- **The builder:** bigger icons, buttons and words under Add, with more room between the groups,
+  and the same background behind the form as in the middle of every other app.
+- **Behind StudioHub,** Getting started no longer has a step for email: it's set up there.
+- **Shared code:** StudioHub's checks, the database, ids and errors come from studioapps-common.
+
 ## 0.15.0 (2026-12-08)
 
 An app, not a web site: on a computer the window doesn't scroll.
