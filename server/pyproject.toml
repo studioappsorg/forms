@@ -1,6 +1,6 @@
 [project]
 name = "studioapps-forms"
-version = "0.16.1"
+version = "0.16.2"
 description = "Self-hosted forms for small businesses"
 readme = "README.md"
 license = "MIT"
