@@ -1,7 +1,7 @@
 /** The signed-in layout: the app bar across the top, then the current screen with what to do
  * next on its left and how to do it on its right. */
 
-import { Workspace } from '@studioapps/ui';
+import { openDrawer, Workspace } from '@studioapps/ui';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { match, navigate, usePath } from '../router';
@@ -12,6 +12,7 @@ import { Account } from './Account';
 import { FormScreen } from './FormPage';
 import { Forms } from './Forms';
 import { GettingStarted } from './GettingStarted';
+import { Help } from './Help';
 import { NotFound } from './NotFound';
 import { SettingsPage } from './Settings';
 import { Users } from './Users';
@@ -23,10 +24,13 @@ const ROUTES: Array<[string, () => JSX.Element]> = [
   ['/users', () => <Users />],
   ['/account', () => <Account />],
   ['/setup', () => <GettingStarted />],
+  ['/help', () => <Help />],
 ];
 
 export function Shell() {
   const rawPath = usePath();
+  // A link in a side panel (More answers, say) closes it on the way.
+  useEffect(() => openDrawer(null), [rawPath]);
 
   // The home address shows forms; fix the address bar once listeners are in place.
   useEffect(() => {

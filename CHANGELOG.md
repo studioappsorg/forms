@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.2 (2026-12-10)
+
+- **More answers**, at the bottom of How to on every screen, opens Help: short questions, one open at a time.
+- **Getting started is done on the page:** name your business, connect email, make a form from a template, publish it and copy its link, then try it. The steps sit in a row, with the open one below, so nothing scrolls. Help links back to it any time.
+
 ## 0.16.1 (2026-12-10)
 
 - **Lists in popups fill the popup** instead of showing three rows, and nothing in a popup scrolls:

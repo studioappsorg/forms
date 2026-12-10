@@ -161,6 +161,7 @@ const HELP: Array<[screen: RegExp, help: Help]> = [
     good: ['A Member can do everything except add people and make keys.'],
   }],
   [/^\/account/, { good: ['A few words in a row make a good password.'] }],
+  [/^\/help/, { good: ['Click a question to see its answer.'] }],
   [/^\/setup/, { good: ['Do these in order. Each takes a few minutes.', 'You can stop and come back any time.'] }],
 ];
 
@@ -178,5 +179,13 @@ export function HowToList({ steps, good }: Help) {
 
 export function helpFor(path: string): PanelContent | undefined {
   const help = HELP.find(([screen]) => screen.test(path))?.[1];
-  return help && { title: 'How to', body: <HowToList {...help} /> };
+  return help && {
+    title: 'How to',
+    body: (
+      <>
+        <HowToList {...help} />
+        {path !== '/help' && <p class="howto__more"><Link href="/help">More answers</Link></p>}
+      </>
+    ),
+  };
 }

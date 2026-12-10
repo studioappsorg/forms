@@ -752,3 +752,33 @@ p > .badge:first-child { margin-left: 0; margin-right: 6px; }
   .answers dt { padding-top: 2px; }
   .answers dd { margin: 0; }
 }
+
+/* Help: one question open at a time, close together, as in Timekeeper */
+.help { display: grid; gap: 6px; }
+.help .card + .card { margin-top: 0; }
+.shell--app .content .help .card { padding: 8px 16px; }
+.help-answer { margin-top: 10px; }
+details.card summary { cursor: pointer; }
+.howto__more { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
+/* Getting started: closed steps take one line, so the open one fits without scrolling */
+.step:not(.is-open) .step__head { padding-top: 9px; padding-bottom: 9px; }
+.step:not(.is-open) .step__head small { display: none; }
+.steps { margin-top: 8px; gap: 8px; }
+.step.is-open .step__body { padding-bottom: 14px; }
+.step__body > .card { padding: 14px 16px; }
+.step__body > .card > h2, .step__body > .card > h2 + .hint { display: none; }
+
+/* Getting started: the steps in a row, the open one below */
+.rail { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.rail__step button {
+  display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 8px; border: 1px solid var(--ui-border); border-radius: 999px;
+  background: var(--ui-surface); color: var(--ui-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.rail__step .step__mark { width: 26px; height: 26px; font-size: 13px; }
+.rail__step.is-open button { border-color: var(--ui-link); background: var(--ui-accent-soft); }
+.rail__step.is-done .step__mark { background: var(--ui-success); border-color: var(--ui-success); color: #fff; }
+.rail__body { display: flex; flex-direction: column; gap: 12px; }
+.rail__body > h2 { margin: 0; font-size: 17px; }
+.rail__body > .hint { margin: -6px 0 0; }
+.rail__body > .card, .rail__body > form.card { box-shadow: none; padding: 0; border: 0; background: none; margin: 0; }
+.rail__body > .card > h2, .rail__body > .card > h2 + .hint { display: none; }
