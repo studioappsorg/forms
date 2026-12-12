@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0 (2026-12-12)
+
+- Loads the Demo module's sample business: StudioHub's signed `GET /_studio/accounts/{a}/demo`
+  says whether the account is empty, and `POST …/demo/load` writes the sample forms, their views
+  and six months of answers (with consent records and notes) in one go. Nothing is emailed or
+  passed on. The manifest says `"demo": {"format": 1}`.
+
 ## 0.16.2 (2026-12-10)
 
 - **More answers**, at the bottom of How to on every screen, opens Help: short questions, one open at a time.

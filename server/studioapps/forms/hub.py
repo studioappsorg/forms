@@ -103,6 +103,8 @@ MANIFEST: dict[str, Any] = {
         {"type": "submission.created", "summary": "New answer to {form.title} from {from}", "feed": True},
     ],
     # Contract 2: what StudioHub's automations can ask Forms to do (design §6).
+    # It loads the Demo module's sample business (demo.py).
+    "demo": {"format": 1},
     "actions": [
         {
             "id": "response.get",
@@ -597,6 +599,37 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         finally:
             conn.close()
         return {"users": len(keep)}
+
+    # The Demo module's sample business (demo.py; StudioHub README "Demo accounts").
+
+    @router.get("/accounts/{name}/demo", dependencies=signed)
+    def demo_status(name: str) -> dict[str, Any]:
+        from . import demo
+
+        conn = _open(settings, name)
+        try:
+            return {"empty": demo.is_empty(conn), "format": demo.FORMAT}
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{name}/demo/load", dependencies=signed)
+    def demo_load(name: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Writes the account's sample forms and answers in one go. Without `replace` it must be empty."""
+        from . import demo
+
+        conn = _open(settings, name)
+        try:
+            with transaction(conn):
+                if body.get("replace"):
+                    demo.clear(conn)
+                elif not demo.is_empty(conn):
+                    raise ProblemError(409, "not-empty", "This account already has forms")
+                try:
+                    return demo.load(conn, body)
+                except (demo.DemoError, KeyError, TypeError, ValueError, sqlite3.IntegrityError) as exc:
+                    raise ProblemError(422, "bad-demo", "The sample data isn't valid", str(exc)) from exc
+        finally:
+            conn.close()
 
     @router.get("/accounts/{name}/stats", dependencies=signed)
     def stats(name: str) -> dict[str, Any]:
