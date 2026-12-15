@@ -105,6 +105,8 @@ MANIFEST: dict[str, Any] = {
     # Contract 2: what StudioHub's automations can ask Forms to do (design §6).
     # It loads the Demo module's sample business (demo.py).
     "demo": {"format": 1},
+    # Its own Campaign link per form can be done by a hub recipe instead (links.py, hub F7).
+    "links": True,
     "actions": [
         {
             "id": "response.get",
@@ -680,6 +682,31 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
                 for r in rows
             ]
         }
+
+    @router.get("/accounts/{name}/links", dependencies=signed)
+    def own_links(name: str) -> dict[str, Any]:
+        """Forms' own links a hub recipe can do instead (links.py)."""
+        from . import links
+
+        conn = _open(settings, name)
+        try:
+            return {"links": links.listing(conn)}
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{name}/links/{link_id}", dependencies=signed)
+    def change_link(name: str, link_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """`{"on": bool, "covered_by": "<automation name>" | null}` from the hub."""
+        from . import links
+
+        conn = _open(settings, name)
+        try:
+            covered = body.get("covered_by")
+            return links.change(
+                conn, link_id, bool(body.get("on")), covered if isinstance(covered, str) else None
+            )
+        finally:
+            conn.close()
 
     @router.post("/accounts/{name}/actions/{action}")
     def do_action(

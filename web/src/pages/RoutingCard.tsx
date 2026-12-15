@@ -50,6 +50,13 @@ export function RoutingCard({ form, settings, onSaved }: { form: Form; settings:
       )}
 
       <div class="inset" hidden={part !== 'campaign'}>
+        {mail.covered_by && (
+          <Notice tone={mail.enabled ? 'error' : 'info'}>
+            {mail.enabled
+              ? `The StudioHub automation “${mail.covered_by}” also adds this form's answers to a list. With both on, people are added twice.`
+              : `The StudioHub automation “${mail.covered_by}” does this now, so this is switched off.`}
+          </Notice>
+        )}
         <Checkbox label="Add people to a Campaign list" checked={mail.enabled} disabled={!mailConnected}
                   onChecked={(enabled) => setMail({ ...mail, enabled })}
                   hint="Only when they tick the consent box below, and only with an email address." />

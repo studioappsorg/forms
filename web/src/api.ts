@@ -331,7 +331,7 @@ export interface FormSettings {
   privacy: { retention_days: number | null };
   limits: { close_at: string | null; max_submissions: number | null; closed_message: string };
   routing: {
-    campaign: { enabled: boolean; list_id: string; list_name: string; consent_field: string };
+    campaign: { enabled: boolean; list_id: string; list_name: string; consent_field: string; covered_by?: string };
     ledger: { enabled: boolean; title: string };
     webhooks: Array<{ url: string; secret: string; enabled: boolean }>;
   };
