@@ -77,6 +77,9 @@ class ToCampaign(_Model):
     consent_field: Annotated[str, Field(max_length=40)] = Field(
         default="", description="The consent field whose tick means they agreed to emails"
     )
+    covered_by: Annotated[str, Field(max_length=100)] = Field(
+        default="", description="A StudioHub automation that does the same job, if the hub said so"
+    )
 
 
 class ToLedger(_Model):
