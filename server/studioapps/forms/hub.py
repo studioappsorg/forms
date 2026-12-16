@@ -118,7 +118,22 @@ MANIFEST: dict[str, Any] = {
                 "properties": {"response_id": {"type": "string", "minLength": 1, "maxLength": 60}},
             },
             "returns": sorted(EXAMPLE),
-        }
+        },
+        # StudioHub's "Bring in existing contacts" (F10): everyone who answered with an email,
+        # newest name first. Forms keeps no people of its own, so there's no people.link.
+        {
+            "id": "people.list",
+            "name": "List people",
+            "input": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "after": {"type": "string", "maxLength": 320},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 500},
+                },
+            },
+            "returns": ["people", "next"],
+        },
     ],
 }
 
@@ -494,7 +509,24 @@ def _response_get(conn: sqlite3.Connection, given: dict[str, Any]) -> dict[str, 
     return data
 
 
+def _people_list(conn: sqlite3.Connection, given: dict[str, Any]) -> dict[str, Any]:
+    """Everyone who answered a form with an email (not spam), once each, in the shared Person
+    shape (StudioHub design §4.4): their latest name."""
+    after = str(given.get("after") or "")[:320].lower()
+    limit = max(1, min(int(given.get("limit") or 200), 500))
+    rows = conn.execute(
+        "SELECT lower(email) AS email, name FROM submissions s WHERE email LIKE '%@%' AND status != 'spam'"
+        " AND lower(email) > ? AND created_at = (SELECT max(created_at) FROM submissions t"
+        " WHERE lower(t.email) = lower(s.email) AND t.status != 'spam')"
+        " GROUP BY lower(email) ORDER BY lower(email) LIMIT ?",
+        (after, limit + 1),
+    ).fetchall()
+    people = [{"email": r["email"], **({"name": r["name"]} if r["name"] else {})} for r in rows[:limit]]
+    return {"people": people, "next": rows[limit - 1]["email"] if len(rows) > limit else None}
+
+
 ACTIONS: dict[str, Callable[[sqlite3.Connection, dict[str, Any]], dict[str, Any]]] = {
+    "people.list": _people_list,
     "response.get": _response_get,
 }
 

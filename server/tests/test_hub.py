@@ -534,8 +534,8 @@ def test_search_for_the_hubs_search_everywhere(app: TestClient, behind: Settings
 def test_automations_get_an_answer(app: TestClient, behind: Settings) -> None:
     """Contract 2 actions (StudioHub's automations): `response.get`, signed, once per key."""
     manifest = app.get("/_studio/manifest").json()
-    [action] = manifest["actions"]
-    assert action["id"] == "response.get" and "email" in action["returns"]
+    action = next(a for a in manifest["actions"] if a["id"] == "response.get")
+    assert "email" in action["returns"]
     assert manifest["events"][0]["example"]["consent"] is True
     form = make_form(app)
     answer(app, form["slug"])
@@ -672,3 +672,15 @@ def test_emails_go_through_the_hub_without_a_sending_setup_in_forms(
 def test_sending_email_says_it_goes_through_the_hub(app: TestClient) -> None:
     got = app.get(f"{BASE}/sending", headers=person()).json()
     assert got["through_hub"] is True and got["ready"] is True and got["problems"] == []
+
+
+def test_people_list_for_bring_in(app: TestClient, behind: Settings) -> None:
+    """StudioHub F10: everyone who answered with an email, once each, a page at a time."""
+    form = make_form(app)
+    answer(app, form["slug"])
+    answer(app, form["slug"])  # Cara twice: still one person
+    url = "/_studio/accounts/acme/actions/people.list"
+    got = app.post(url, json={"limit": 10}, headers={**signed(), "Idempotency-Key": "bring:1"})
+    assert got.status_code == 200, got.text
+    assert [p["email"] for p in got.json()["people"]] == ["cara@example.com"]
+    assert len(got.json()["people"]) == 1 and got.json()["next"] is None
