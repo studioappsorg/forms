@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.20.0 (2026-12-18)
+
+- **Fits the screen it's on**, as AstrologyStudio does: Forms scales itself to the window, a
+  little smaller on a small laptop (down to 80%) and larger on a big screen (up to 140%), so a
+  screen shows in full with nothing cut off and no empty space around it. It follows the window as
+  you resize it. Phones keep their own size, and printing is always at 100%.
+- **Text size**, in StudioHub's Appearance: Fit to screen (the standard), or a set 90%, 100%, 115%
+  or 130%, for that device. Forms follows it.
+- Uses @studioapps/ui 0.7.0.
+- Dragging the builder's panel edges, and scrolling to the chosen question, stay right at any size.
+
 ## 0.17.0 (2026-12-12)
 
 - Loads the Demo module's sample business: StudioHub's signed `GET /_studio/accounts/{a}/demo`

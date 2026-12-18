@@ -7,6 +7,7 @@
  * and the canvas around it scrolls.
  */
 
+import { toCss } from '@studioapps/ui';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, type FormDefinition } from '../api';
@@ -163,8 +164,11 @@ function reveal(frame: HTMLIFrameElement, selected: string): void {
   const el = frame.contentDocument?.querySelector(`[data-key="${CSS.escape(selected)}"]`);
   const canvas = frame.closest('.editor__canvas');
   if (!el || !canvas) return;
-  const view = canvas.getBoundingClientRect();
-  const top = frame.getBoundingClientRect().top + el.getBoundingClientRect().top;
+  // In the app's own pixels: the frame and canvas are measured on the screen, which differs
+  // when the app is scaled to fit; what's inside the frame is in its own (the same as the app's).
+  const rect = canvas.getBoundingClientRect();
+  const view = { top: toCss(rect.top), bottom: toCss(rect.bottom) };
+  const top = toCss(frame.getBoundingClientRect().top) + el.getBoundingClientRect().top;
   const bottom = top + el.getBoundingClientRect().height;
   const margin = 32;
   if (top < view.top + margin) canvas.scrollBy({ top: top - view.top - margin, behavior: 'smooth' });
