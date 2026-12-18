@@ -87,13 +87,13 @@ a.brand--link:hover .brand__accent { text-decoration: underline; }
 
 /* ---- Login and setup --------------------------------------------------- */
 
-.auth { display: grid; place-items: center; min-height: calc(100dvh - var(--studiohub-bar, 0px)); padding: 24px; }
+.auth { display: grid; place-items: center; min-height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); padding: 24px; }
 .auth__card { display: flex; flex-direction: column; gap: 16px; width: min(420px, 100%); padding: 32px; }
 .auth__card h1 { font-size: 22px; letter-spacing: -0.3px; }
 
 /* ---- Signed-in layout -------------------------------------------------- */
 
-.shell { display: flex; flex-direction: column; min-height: calc(100dvh - var(--studiohub-bar, 0px)); }
+.shell { display: flex; flex-direction: column; min-height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); }
 
 /* The app bar: logo, sections, setup reminder and account, across the top of every screen. */
 .app-bar {
@@ -325,7 +325,7 @@ a.btn--primary { color: #fff; }
 
 /* The bars and any notices take what they need; the panels and preview always fill the
    rest of the window's height, whatever is in them. */
-.editor { display: flex; flex-direction: column; height: 100vh; height: calc(100dvh - var(--studiohub-bar, 0px)); overflow: hidden; }
+.editor { display: flex; flex-direction: column; height: calc(100 * var(--ui-vh, 1vh)); height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); overflow: hidden; }
 .editor > * { flex: none; }
 .editor > .editor__body { flex: 1 1 auto; }
 
@@ -465,7 +465,7 @@ body.is-resizing iframe { pointer-events: none; }
   .editor__bar { flex-wrap: wrap; }
   .editor__body { grid-template-columns: 1fr; }
   .splitter { display: none; }
-  .editor__canvas { height: 70vh; }
+  .editor__canvas { height: calc(70 * var(--ui-vh, 1vh)); }
   .editor__panel--left, .editor__panel--right { border: 0; border-top: 1px solid var(--ui-border); }
 }
 
@@ -567,13 +567,13 @@ textarea.code {
 .inbox__body {
   display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 0;
   border: 1px solid var(--ui-border); border-radius: var(--radius); background: var(--ui-surface);
-  min-height: 60vh; overflow: hidden;
+  min-height: calc(60 * var(--ui-vh, 1vh)); overflow: hidden;
 }
 .inbox__list { border-right: 1px solid var(--ui-border); display: flex; flex-direction: column; min-width: 0; }
 .inbox__bulk { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px; border-bottom: 1px solid var(--ui-border); }
 .inbox__bulk .row-actions { justify-content: flex-start; align-items: center; }
 .inbox__empty { padding: 28px 18px; }
-.inbox__items { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 72vh; }
+.inbox__items { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: calc(72 * var(--ui-vh, 1vh)); }
 .inbox-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--ui-border); }
 .inbox-item > input { margin-top: 4px; accent-color: var(--ui-link); }
 .inbox-item.is-selected { background: var(--ui-accent-soft); }
@@ -585,7 +585,7 @@ textarea.code {
 .inbox-item__preview { grid-column: 1 / -1; font-size: 13px; color: var(--ui-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .star { border: 0; background: none; cursor: pointer; font-size: 16px; color: var(--ui-input-border); padding: 0 2px; line-height: 1.4; }
 .star.is-on { color: #e0a412; }
-.inbox__detail { min-width: 0; overflow-y: auto; max-height: 80vh; }
+.inbox__detail { min-width: 0; overflow-y: auto; max-height: calc(80 * var(--ui-vh, 1vh)); }
 .answer { padding: 22px 26px 28px; display: flex; flex-direction: column; gap: 22px; }
 .answer__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .answer__head h2 { font-size: 20px; letter-spacing: -0.3px; }
@@ -603,7 +603,7 @@ textarea.code {
 @media (max-width: 860px) {
   .inbox__body { grid-template-columns: 1fr; }
   .inbox__list { border-right: 0; border-bottom: 1px solid var(--ui-border); }
-  .inbox__items { max-height: 40vh; }
+  .inbox__items { max-height: calc(40 * var(--ui-vh, 1vh)); }
 }
 
 /* ---- The panels beside each screen ------------------------------------- */
@@ -674,7 +674,7 @@ textarea.code {
 .block-tools button:disabled { opacity: .35; cursor: default; }
 .canvas-hint { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; align-items: center; gap: 14px; padding: 8px 14px; background: var(--ui-accent); color: #fff; font-size: 14px; }
 .canvas-hint button { padding: 3px 12px; border: 1px solid rgba(255, 255, 255, .6); border-radius: 999px; background: none; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
-.editor-message-bar { position: fixed; z-index: 60; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: 90vw; padding: 10px 16px; border-radius: 10px; background: #1e2532; color: #fff; font-size: 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, .35); }
+.editor-message-bar { position: fixed; z-index: 60; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: calc(90 * var(--ui-vw, 1vw)); padding: 10px 16px; border-radius: 10px; background: #1e2532; color: #fff; font-size: 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, .35); }
 .editor-message-bar.is-bad { background: #8f2a22; }
 .editor-message-bar button { padding: 2px 8px; border: 0; background: none; color: #a9c7ff; font-weight: 700; cursor: pointer; }
 @media (max-width: 1180px) and (min-width: 861px) { .editor__bar { gap: 10px; } .editor__controls { gap: 6px; } .editor__controls .btn { padding: 7px 10px; } }
@@ -700,7 +700,7 @@ textarea.code {
 .shell--app .content .table td { vertical-align: middle; }
 .shell--app .toolbar { margin-bottom: 10px; }
 .shell--app .stats { margin: 12px 0; }
-.shell--app .stats-chart svg { height: clamp(120px, calc(100dvh - var(--studiohub-bar, 0px) - 400px), 320px); }
+.shell--app .stats-chart svg { height: clamp(120px, calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px) - 400px), 320px); }
 .stats-chart__days { display: flex; justify-content: space-between; }
 .order__item--under { margin-left: 14px; width: calc(100% - 14px); }
 .order__name strong { font-weight: 600; }
